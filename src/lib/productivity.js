@@ -1,0 +1,26 @@
+export function dateOffset(days, base = new Date()) {
+  const date = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function dueDateLabel(value, base = new Date()) {
+  if (!value) return 'No deadline'
+  if (value === dateOffset(0, base)) return 'Today'
+  if (value === dateOffset(1, base)) return 'Tomorrow'
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en', { month: 'short', day: '2-digit' })
+}
+
+export function normalizeTasks(tasks, base = new Date()) {
+  return tasks.map(task => {
+    const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
+    return { ...task, dueDate, due: dueDateLabel(dueDate, base) }
+  })
+}
+
+export function calculateStreak(tasks, base = new Date()) {
+  const completedDays = new Set(tasks.filter(task => task.completedAt).map(task => task.completedAt))
+  let offset = completedDays.has(dateOffset(0, base)) ? 0 : 1
+  let streak = 0
+  while (completedDays.has(dateOffset(-offset, base))) { streak += 1; offset += 1 }
+  return streak
+}

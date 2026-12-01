@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { calculateStreak, dateOffset, dueDateLabel, normalizeTasks } from './lib/productivity.js'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check,
   CheckCircle2, ChevronDown, Circle, Clock3, Code2, Command, Flame, FolderKanban,
@@ -27,34 +28,10 @@ const navItems = [
 ]
 const key = 'devtrack.workspace.v1'
 
-function dateOffset(days) {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function dueDateLabel(value) {
-  if (!value) return 'No deadline'
-  if (value === dateOffset(0)) return 'Today'
-  if (value === dateOffset(1)) return 'Tomorrow'
-  return new Date(`${value}T12:00:00`).toLocaleDateString('en', { month: 'short', day: '2-digit' })
-}
-
-function calculateStreak(tasks) {
-  const completedDays = new Set(tasks.filter(task => task.completedAt).map(task => task.completedAt))
-  let offset = completedDays.has(dateOffset(0)) ? 0 : 1
-  let streak = 0
-  while (completedDays.has(dateOffset(-offset))) { streak += 1; offset += 1 }
-  return streak
-}
-
 function readWorkspace() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}')
-    const tasks = (saved.tasks || initialTasks).map(task => {
-      const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0) : task.due === 'Tomorrow' ? dateOffset(1) : task.due === 'No deadline' ? '' : dateOffset(4))
-      return { ...task, dueDate, due: dueDateLabel(dueDate) }
-    })
+    const tasks = normalizeTasks(saved.tasks || initialTasks)
     return { tasks, projects: saved.projects || initialProjects, focusSessions: saved.focusSessions || [], theme: saved.theme || 'light' }
   } catch { return { tasks: initialTasks, projects: initialProjects, focusSessions: [], theme: 'light' } }
 }
