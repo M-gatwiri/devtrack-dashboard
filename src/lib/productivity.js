@@ -18,6 +18,19 @@ export function normalizeTasks(tasks, base = new Date()) {
   })
 }
 
+export function restoreWorkspaceData(data) {
+  if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.projects)) throw new Error('Backup must include tasks and projects')
+  if (data.tasks.some(task => !task || typeof task.title !== 'string' || !task.title.trim())) throw new Error('Backup contains an invalid task')
+  if (data.projects.some(project => !project || typeof project.name !== 'string' || !project.name.trim())) throw new Error('Backup contains an invalid project')
+  return {
+    tasks: normalizeTasks(data.tasks),
+    projects: data.projects,
+    focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
+    focusMinutes: [15, 25, 45, 60].includes(data.focusMinutes) ? data.focusMinutes : 25,
+    theme: data.theme === 'dark' ? 'dark' : 'light',
+  }
+}
+
 export function normalizeTaskTags(value) {
   const tags = Array.isArray(value) ? value : String(value || '').split(',')
   return [...new Set(tags.map(tag => String(tag).trim().replace(/^#/, '').slice(0, 24)).filter(Boolean))].slice(0, 6)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -130,4 +130,14 @@ test('activity reports aggregate the selected weekly and monthly windows', () =>
   assert.equal(month.series.length, 30)
   assert.equal(month.totalCompleted, 2)
   assert.equal(month.totalFocus, 75)
+})
+
+test('workspace backup restore validates core data and normalizes preferences', () => {
+  const restored = restoreWorkspaceData({ tasks: [{ id: 20, title: 'Saved task' }], projects: [{ name: 'Saved project' }], focusSessions: [{ minutes: 25, date: '2026-12-01' }, { minutes: -1, date: '2026-12-01' }], focusMinutes: 45, theme: 'dark' })
+  assert.equal(restored.tasks[0].category, 'General')
+  assert.equal(restored.focusSessions.length, 1)
+  assert.equal(restored.focusMinutes, 45)
+  assert.equal(restored.theme, 'dark')
+  assert.throws(() => restoreWorkspaceData({ tasks: [] }))
+  assert.throws(() => restoreWorkspaceData({ tasks: [{ title: '  ' }], projects: [] }))
 })
