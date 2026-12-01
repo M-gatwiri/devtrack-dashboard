@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -238,4 +238,25 @@ test('task and project duplication creates independent clean copies', () => {
   const projects = [{ name: 'Studio', tag: 'DESIGN', tasks: '4 / 5' }]
   assert.equal(duplicateProject(projects, 'Studio', 'Studio Copy')[1].tasks, '0 / 0')
   assert.equal(duplicateProject(projects, 'Studio', 'studio').length, 1)
+})
+
+test('dependency cycle detection prevents deadlocked task graphs', () => {
+  const tasks = [{ id: 1, dependencies: [2] }, { id: 2, dependencies: [3] }, { id: 3, dependencies: [] }]
+  assert.equal(wouldCreateDependencyCycle(tasks, 3, 1), true)
+  assert.equal(wouldCreateDependencyCycle(tasks, 3, 4), false)
+  assert.equal(wouldCreateDependencyCycle(tasks, 3, 3), true)
+})
+
+test('workspace settings clamp custom timer lengths and persist widget preferences', () => {
+  const restored = restoreWorkspaceData({ tasks: [], projects: [], focusMinutes: 7, dashboard: { compact: true, widgets: { activity: false, focus: true } } })
+  assert.equal(restored.focusMinutes, 7)
+  assert.equal(restored.dashboard.compact, true)
+  assert.equal(restored.dashboard.widgets.activity, false)
+  assert.equal(restored.dashboard.widgets.projects, true)
+  assert.equal(restoreWorkspaceData({ tasks: [], projects: [], focusMinutes: 300 }).focusMinutes, 120)
+})
+
+test('CSV export neutralizes spreadsheet formula cells', () => {
+  const csv = tasksToCsv([{ title: '=HYPERLINK("https://bad.example")' }])
+  assert.match(csv, /"'=HYPERLINK/)
 })

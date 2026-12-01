@@ -20,7 +20,7 @@ export function normalizeTasks(tasks, base = new Date()) {
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => id !== task.id && (typeof id === 'string' || Number.isFinite(id))))] : [],
       archivedAt: typeof task.archivedAt === 'string' ? task.archivedAt : '',
       comments: Array.isArray(task.comments) ? task.comments.filter(item => item && typeof item.text === 'string').slice(-50).map(item => ({ id: item.id ?? Date.now(), text: item.text.slice(0, 1000), date: typeof item.date === 'string' ? item.date : '' })) : [],
-      attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
+      attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && /^data:[^;,]+;base64,[a-z\d+/]+=*$/i.test(file.data) && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
     }
   })
 }
@@ -49,6 +49,20 @@ export function normalizeTaskLinks(value) {
 export function canCompleteTask(task, tasks) {
   const byId = new Map(tasks.map(item => [String(item.id), item]))
   return (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
+}
+
+export function wouldCreateDependencyCycle(tasks, taskId, dependencyId) {
+  const byId = new Map(tasks.map(task => [String(task.id), task]))
+  const pending = [String(dependencyId)]
+  const visited = new Set()
+  while (pending.length) {
+    const id = pending.pop()
+    if (id === String(taskId)) return true
+    if (visited.has(id)) continue
+    visited.add(id)
+    pending.push(...(byId.get(id)?.dependencies || []).map(String))
+  }
+  return false
 }
 
 export function archiveTask(tasks, taskId, date = dateOffset(0)) {
@@ -89,7 +103,11 @@ export function monthlyComparison(tasks, focusSessions, base = new Date()) {
 }
 
 export function tasksToCsv(tasks) {
-  const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`
+  const quote = value => {
+    const text = String(value ?? '')
+    const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+    return `"${safeText.replaceAll('"', '""')}"`
+  }
   const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
@@ -102,13 +120,25 @@ export function restoreWorkspaceData(data) {
     tasks: normalizeTasks(data.tasks),
     projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' ? project.archivedAt : '' })),
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
-    focusMinutes: [15, 25, 45, 60].includes(data.focusMinutes) ? data.focusMinutes : 25,
+    focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',
     goals: { tasks: clampGoal(data.goals?.tasks, 3, 1, 20), focusMinutes: clampGoal(data.goals?.focusMinutes, 60, 15, 480) },
     notifications: {
       taskChanges: data.notifications?.taskChanges !== false,
       focusSessions: data.notifications?.focusSessions !== false,
       deadlines: data.notifications?.deadlines !== false,
+      overdue: data.notifications?.overdue !== false,
+      upcoming: data.notifications?.upcoming === true,
+    },
+    dashboard: {
+      compact: data.dashboard?.compact === true,
+      widgets: {
+        stats: data.dashboard?.widgets?.stats !== false,
+        goals: data.dashboard?.widgets?.goals !== false,
+        activity: data.dashboard?.widgets?.activity !== false,
+        focus: data.dashboard?.widgets?.focus !== false,
+        projects: data.dashboard?.widgets?.projects !== false,
+      },
     },
   }
 }
