@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, calculateStreak, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -181,4 +181,37 @@ test('workspace restore keeps empty workspaces valid and rejects malformed proje
   assert.equal(empty.tasks.length, 0)
   assert.equal(empty.projects.length, 0)
   assert.throws(() => restoreWorkspaceData({ tasks: [], projects: [{ name: ' ' }] }))
+})
+
+test('task details normalize checklists, links, notes, and dependencies safely', () => {
+  const [task] = normalizeTasks([{ id: 1, title: 'Details', subtasks: [' Review ', '', { text: 'Ship', done: true }], notes: 'A'.repeat(6000), links: ['https://example.com/a', 'javascript:alert(1)', 'not a url'], dependencies: [2, 1, 2, null] }], referenceDate)
+  assert.deepEqual(task.subtasks.map(item => [item.text, item.done]), [['Review', false], ['Ship', true]])
+  assert.equal(task.notes.length, 5000)
+  assert.deepEqual(task.links, ['https://example.com/a'])
+  assert.deepEqual(task.dependencies, [2])
+  assert.deepEqual(normalizeSubtasks(null), [])
+  assert.deepEqual(normalizeTaskLinks(['mailto:hello@example.com']), [])
+})
+
+test('task completion is gated by dependencies', () => {
+  const task = { id: 2, dependencies: [1] }
+  assert.equal(canCompleteTask(task, [task, { id: 1, done: false }]), false)
+  assert.equal(canCompleteTask(task, [task, { id: 1, done: true }]), true)
+  assert.equal(canCompleteTask({ id: 3 }, [task]), true)
+})
+
+test('monthly comparisons separate current and previous calendar months', () => {
+  const result = monthlyComparison(
+    [{ completedAt: '2026-12-01' }, { completedAt: '2026-11-30' }, { completedAt: '2026-10-31' }],
+    [{ date: '2026-12-01', minutes: 25 }, { date: '2026-11-02', minutes: 50 }],
+    referenceDate,
+  )
+  assert.deepEqual(result, { current: { tasks: 1, focusMinutes: 25 }, previous: { tasks: 1, focusMinutes: 50 } })
+})
+
+test('CSV export escapes fields and includes task archive metadata', () => {
+  const csv = tasksToCsv([{ title: 'Fix, "urgent" issue', project: 'Studio', status: 'Todo', priority: 'High', category: 'Bug', tags: ['one', 'two'], dueDate: '2026-12-01', completedAt: '', archivedAt: '2026-12-01' }])
+  assert.match(csv, /"Fix, ""urgent"" issue"/)
+  assert.match(csv, /"one, two"/)
+  assert.match(csv, /"Yes"$/)
 })

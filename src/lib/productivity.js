@@ -14,8 +14,60 @@ export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
     const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
-    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done' }
+    return {
+      ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
+      subtasks: normalizeSubtasks(task.subtasks), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
+      links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => id !== task.id && (typeof id === 'string' || Number.isFinite(id))))] : [],
+      archivedAt: typeof task.archivedAt === 'string' ? task.archivedAt : '',
+    }
   })
+}
+
+export function normalizeSubtasks(value) {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, 50).flatMap((item, index) => {
+    const text = typeof item === 'string' ? item : item?.text
+    if (typeof text !== 'string' || !text.trim()) return []
+    return [{ id: item?.id ?? `subtask-${index}`, text: text.trim().slice(0, 160), done: item?.done === true }]
+  })
+}
+
+export function normalizeTaskLinks(value) {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, 20).flatMap(item => {
+    if (typeof item !== 'string') return []
+    const url = item.trim().slice(0, 2048)
+    try {
+      const parsed = new URL(url)
+      return ['http:', 'https:'].includes(parsed.protocol) ? [parsed.href] : []
+    } catch { return [] }
+  })
+}
+
+export function canCompleteTask(task, tasks) {
+  const byId = new Map(tasks.map(item => [String(item.id), item]))
+  return (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
+}
+
+export function monthlyComparison(tasks, focusSessions, base = new Date()) {
+  const monthStart = new Date(base.getFullYear(), base.getMonth(), 1)
+  const previousStart = new Date(base.getFullYear(), base.getMonth() - 1, 1)
+  const sumFor = (items, dateKey, valueKey = null) => items.reduce((sum, item) => {
+    const date = new Date(`${item[dateKey]}T12:00:00`)
+    return date >= previousStart && date < new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1)
+      ? sum + ((date >= monthStart) ? (valueKey ? Number(item[valueKey]) || 0 : 1) : 0) : sum
+  }, 0)
+  const previousTasks = tasks.filter(task => task.completedAt && new Date(`${task.completedAt}T12:00:00`) >= previousStart && new Date(`${task.completedAt}T12:00:00`) < monthStart).length
+  const currentTasks = tasks.filter(task => task.completedAt && new Date(`${task.completedAt}T12:00:00`) >= monthStart).length
+  const previousFocus = focusSessions.filter(session => { const date = new Date(`${session.date}T12:00:00`); return date >= previousStart && date < monthStart }).reduce((sum, session) => sum + (Number(session.minutes) || 0), 0)
+  const currentFocus = sumFor(focusSessions, 'date', 'minutes')
+  return { current: { tasks: currentTasks, focusMinutes: currentFocus }, previous: { tasks: previousTasks, focusMinutes: previousFocus } }
+}
+
+export function tasksToCsv(tasks) {
+  const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`
+  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
+  return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
 export function restoreWorkspaceData(data) {
