@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateStreak, dateOffset, dueDateLabel, filterTasks, normalizeTasks } from '../src/lib/productivity.js'
+import { calculateStreak, dateOffset, dueDateLabel, filterTasks, normalizeTaskTags, normalizeTasks } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -59,4 +59,11 @@ test('task sorting supports priority and due date with unscheduled work last', (
   ]
   assert.deepEqual(filterTasks(tasks, { sort: 'priority' }, referenceDate).map(task => task.id), [3, 2, 1])
   assert.deepEqual(filterTasks(tasks, { sort: 'dueDate' }, referenceDate).map(task => task.id), [3, 2, 1])
+})
+
+test('task tags are trimmed, de-duplicated, and limited to six safe labels', () => {
+  assert.deepEqual(normalizeTaskTags(' #frontend, urgent, frontend, , quality '), ['frontend', 'urgent', 'quality'])
+  assert.equal(normalizeTaskTags(['x'.repeat(30)])[0].length, 24)
+  assert.equal(normalizeTaskTags(['one', 'two', 'three', 'four', 'five', 'six', 'seven']).length, 6)
+  assert.deepEqual(normalizeTasks([{ id: 4 }], referenceDate)[0].tags, [])
 })

@@ -13,8 +13,13 @@ export function dueDateLabel(value, base = new Date()) {
 export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
     const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
-    return { ...task, dueDate, due: dueDateLabel(dueDate, base) }
+    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags) }
   })
+}
+
+export function normalizeTaskTags(value) {
+  const tags = Array.isArray(value) ? value : String(value || '').split(',')
+  return [...new Set(tags.map(tag => String(tag).trim().replace(/^#/, '').slice(0, 24)).filter(Boolean))].slice(0, 6)
 }
 
 export function calculateStreak(tasks, base = new Date()) {
@@ -30,7 +35,7 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
   const filtered = tasks.filter(task => {
-    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${(task.tags || []).join(' ')}`.toLowerCase().includes(search)
+    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')}`.toLowerCase().includes(search)
     const matchesPriority = priority === 'All priorities' || task.priority === priority
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
