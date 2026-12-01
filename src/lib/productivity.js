@@ -108,13 +108,23 @@ export function calculateStreak(tasks, base = new Date()) {
 
 export function activityReport(tasks, focusSessions, days = 7, base = new Date()) {
   const length = days === 30 ? 30 : 7
+  const firstDate = dateOffset(-(length - 1), base)
+  const lastDate = dateOffset(0, base)
+  const taskCounts = new Map()
+  const focusTotals = new Map()
+  for (const task of tasks) {
+    if (task.completedAt >= firstDate && task.completedAt <= lastDate) taskCounts.set(task.completedAt, (taskCounts.get(task.completedAt) || 0) + 1)
+  }
+  for (const session of focusSessions) {
+    if (session.date >= firstDate && session.date <= lastDate) focusTotals.set(session.date, (focusTotals.get(session.date) || 0) + session.minutes)
+  }
   const series = Array.from({ length }, (_, index) => {
     const date = dateOffset(index - (length - 1), base)
     return {
       date,
       day: new Date(`${date}T12:00:00`).toLocaleDateString('en', { weekday: 'short' }).toUpperCase(),
-      completeCount: tasks.filter(task => task.completedAt === date).length,
-      focusMinutes: focusSessions.filter(session => session.date === date).reduce((total, session) => total + session.minutes, 0),
+      completeCount: taskCounts.get(date) || 0,
+      focusMinutes: focusTotals.get(date) || 0,
     }
   })
   return { series, totalCompleted: series.reduce((total, day) => total + day.completeCount, 0), totalFocus: series.reduce((total, day) => total + day.focusMinutes, 0) }
