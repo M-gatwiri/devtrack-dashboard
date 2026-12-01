@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { calculateStreak, dateOffset, dueDateLabel, filterTasks, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from './lib/productivity.js'
+import { calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from './lib/productivity.js'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check,
   CheckCircle2, ChevronDown, Circle, Clock3, Code2, Command, Flame, FolderKanban,
-  LayoutDashboard, ListTodo, Menu, Moon, MoreHorizontal, Pause, Play, Plus,
+  Columns3, LayoutDashboard, ListTodo, Menu, Moon, MoreHorizontal, Pause, Play, Plus,
   Pencil, Repeat, Search, Settings, SlidersHorizontal, Sparkles, Sun, Target, Timer, TrendingUp, Trash2,
   X, Zap,
 } from 'lucide-react'
@@ -23,6 +23,7 @@ const initialProjects = [
 const navItems = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/tasks', label: 'My tasks', icon: ListTodo, count: '8' },
+  { to: '/board', label: 'Task board', icon: Columns3 },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
 ]
@@ -69,6 +70,7 @@ function App() {
   const doneCount = workspace.tasks.filter(task => task.done).length
   const focusMinutes = workspace.focusSessions.reduce((total, session) => total + session.minutes, 0)
   const toggleTask = id => setWorkspace(value => ({ ...value, tasks: toggleTaskCompletion(value.tasks, id) }))
+  const moveTask = (id, status) => setWorkspace(value => ({ ...value, tasks: moveTaskStatus(value.tasks, id, status) }))
   const saveTask = fields => {
     const clean = fields.title.trim()
     if (!clean) { setNotice('Add a task name first'); return }
@@ -116,6 +118,7 @@ function App() {
       <div className="page-content"><Routes>
         <Route path="/" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} focusMinutes={focusMinutes} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
         <Route path="/tasks" element={<TasksPage tasks={visibleTasks} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} />} />
+        <Route path="/board" element={<BoardPage tasks={visibleTasks} projects={workspace.projects} onMoveTask={moveTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} />} />
         <Route path="/projects" element={<ProjectsPage projects={workspace.projects} onCreate={() => setProjectDialog(null)} onEdit={project => setProjectDialog(project)} onDelete={deleteProject} />} />
         <Route path="/calendar" element={<CalendarPage tasks={workspace.tasks} onAddDeadline={() => setShowAdd(true)} />} />
         <Route path="/settings" element={<SettingsPage workspace={workspace} setWorkspace={setWorkspace} />} />
@@ -171,6 +174,26 @@ function TasksPage({ tasks, toggleTask, onEditTask, onDeleteTask, setShowAdd }) 
   const [sort, setSort] = useState('manual')
   const filteredTasks = filterTasks(tasks, { status, priority, sort })
   return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> KEEP THE MOMENTUM</div><h1>My tasks</h1><p className="page-subtitle">A clear list makes room for clear thinking.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> New task</button></div><div className="card full-page-card"><div className="list-toolbar"><div className="filter-tabs">{['All tasks', 'Today', 'Upcoming', 'Overdue', 'Completed'].map(label => <button key={label} className={status === label ? 'selected' : ''} onClick={() => setStatus(label)}>{label}</button>)}</div><div className="task-filter-controls"><label className="select-button"><SlidersHorizontal size={14} /><span>Priority</span><select aria-label="Filter by priority" value={priority} onChange={event => setPriority(event.target.value)}>{['All priorities', 'High', 'Medium', 'Low'].map(value => <option key={value}>{value}</option>)}</select></label><label className="select-button"><span>Sort</span><select aria-label="Sort tasks" value={sort} onChange={event => setSort(event.target.value)}><option value="manual">Added order</option><option value="priority">Priority</option><option value="dueDate">Due date</option></select></label></div></div><div className="task-list">{filteredTasks.map(task => <TaskRow key={task.id} task={task} onToggle={toggleTask} onEdit={onEditTask} onDelete={onDeleteTask} />)}{filteredTasks.length === 0 && <div className="empty-row">No tasks match these filters.</div>}</div></div></>
+}
+function BoardPage({ tasks, projects, onMoveTask, onEditTask, onDeleteTask }) {
+  const [project, setProject] = useState('All projects')
+  const statuses = ['Todo', 'In progress', 'Done']
+  const shown = tasks.filter(task => project === 'All projects' || task.project === project)
+  return <>
+    <div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> PLAN YOUR FLOW</div><h1>Task board</h1><p className="page-subtitle">Move work forward, one clear step at a time.</p></div><label className="select-button board-project-filter">Project <select aria-label="Filter board by project" value={project} onChange={event => setProject(event.target.value)}><option>All projects</option>{projects.map(item => <option key={item.name}>{item.name}</option>)}</select></label></div>
+    <div className="kanban-grid" aria-label="Task board">{statuses.map((status, index) => {
+      const columnTasks = shown.filter(task => task.status === status)
+      return <section className="card kanban-column" key={status} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const dragged = event.dataTransfer.getData('text/plain'); const task = shown.find(item => String(item.id) === dragged); if (task) onMoveTask(task.id, status) }} aria-label={`${status}: ${columnTasks.length} tasks`}>
+        <header className="kanban-column-head"><span className={`kanban-status-dot status-${index}`} /><h2>{status}</h2><span className="kanban-count">{columnTasks.length}</span></header>
+        <div className="kanban-column-body">{columnTasks.map(task => <article className="kanban-task-card" key={task.id} draggable onDragStart={event => event.dataTransfer.setData('text/plain', String(task.id))} tabIndex={0} aria-label={`${task.title}, ${task.status}. Use left and right arrow keys to move.`} onKeyDown={event => { const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0; if (step) { event.preventDefault(); onMoveTask(task.id, statuses[Math.max(0, Math.min(2, statuses.indexOf(task.status) + step))]) } }}>
+          <div className="kanban-card-top"><span className={`priority-pill ${task.priority.toLowerCase()}`}>{task.priority}</span><div className="task-actions"><button className="icon-button task-action" aria-label={`Edit ${task.title}`} onClick={() => onEditTask(task)}><Pencil size={14} /></button><button className="icon-button task-action delete-action" aria-label={`Delete ${task.title}`} onClick={() => onDeleteTask(task.id)}><Trash2 size={14} /></button></div></div>
+          <h3>{task.title}</h3><div className="kanban-card-project"><i className={`project-dot ${task.color}`} />{task.project}</div>
+          <div className="kanban-card-footer"><span>{task.category}</span><span>{dueDateLabel(task.dueDate)}</span></div>
+          <label className="kanban-move-label">Move task <select aria-label={`Move ${task.title}`} value={task.status} onChange={event => onMoveTask(task.id, event.target.value)}>{statuses.map(value => <option key={value}>{value}</option>)}</select></label>
+        </article>)}{columnTasks.length === 0 && <div className="kanban-empty">Drop a task here</div>}</div>
+      </section>
+    })}</div>
+  </>
 }
 function ProjectsPage({ projects, onCreate, onEdit, onDelete }) { return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> THE BIG PICTURE</div><h1>Your projects</h1><p className="page-subtitle">Great things take shape one project at a time.</p></div><button className="primary-button" onClick={onCreate}><Plus size={17} /> New project</button></div><div className="project-page-grid">{projects.map(project => <article className="card project-detail-card" key={project.name}><div className="project-detail-top"><div className={`project-avatar large ${project.color}`}>{project.initials}</div><div className="project-actions"><button className="icon-button subtle" aria-label={`Edit ${project.name}`} onClick={() => onEdit(project)}><Pencil size={15} /></button><button className="icon-button subtle delete-action" aria-label={`Delete ${project.name}`} onClick={() => onDelete(project.name)}><Trash2 size={15} /></button></div></div><span className={`project-tag ${project.color}`}>{project.tag}</span><h2>{project.name}</h2><p>A thoughtful space to plan, create, and ship your best work.</p><div className="project-detail-progress"><div><span>Project progress</span><strong>{project.progress}%</strong></div><div className="progress-track"><span className={project.color} style={{ width: `${project.progress}%` }} /></div></div><div className="project-detail-footer"><span><CheckCircle2 size={15} />{project.tasks} tasks</span><span>Updated today</span></div></article>)}</div>{projects.length === 0 && <div className="card empty-projects"><Sparkles size={24} /><h2>Your next big thing starts here</h2><p>Create your first project and give your ideas a home.</p><button className="primary-button" onClick={onCreate}><Plus size={16} /> Create project</button></div>}</> }
 function CalendarPage({ tasks, onAddDeadline }) {

@@ -13,7 +13,8 @@ export function dueDateLabel(value, base = new Date()) {
 export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
     const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
-    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never' }
+    const status = task.status || (task.done ? 'Done' : 'Todo')
+    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done' }
   })
 }
 
@@ -42,14 +43,25 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   if (selected.done) {
     const group = selected.repeatGroupId
     return tasks.filter(task => !(group && task.id !== taskId && task.repeatGroupId === group && !task.done))
-      .map(task => task.id === taskId ? { ...task, done: false, completedAt: undefined } : task)
+      .map(task => task.id === taskId ? { ...task, status: 'Todo', done: false, completedAt: undefined } : task)
   }
   const group = selected.repeatGroupId || selected.id
-  const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, done: true, completedAt: dateOffset(0, base) }
+  const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, status: 'Done', done: true, completedAt: dateOffset(0, base) }
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
   const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base)
-  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), done: false, completedAt: undefined }
+  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined }
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
+}
+
+export function moveTaskStatus(tasks, taskId, status, options = {}) {
+  if (!['Todo', 'In progress', 'Done'].includes(status)) return tasks
+  const selected = tasks.find(task => task.id === taskId)
+  if (!selected || selected.status === status) return tasks
+  if (status === 'Done' && !selected.done) return toggleTaskCompletion(tasks, taskId, options)
+  if (status !== 'Done' && selected.done) {
+    return toggleTaskCompletion(tasks, taskId, options).map(task => task.id === taskId ? { ...task, status, done: false } : task)
+  }
+  return tasks.map(task => task.id === taskId ? { ...task, status, done: status === 'Done' } : task)
 }
 
 export function calculateStreak(tasks, base = new Date()) {

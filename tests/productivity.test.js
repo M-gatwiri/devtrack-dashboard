@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateStreak, dateOffset, dueDateLabel, filterTasks, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -97,4 +97,24 @@ test('completing a one-off task does not create a follow-up', () => {
   const completed = toggleTaskCompletion(tasks, 8, { base: referenceDate })
   assert.equal(completed.length, 1)
   assert.equal(completed[0].done, true)
+})
+
+test('board status changes keep completion state synchronized', () => {
+  const tasks = normalizeTasks([{ id: 11, title: 'Board task', done: false, dueDate: '2026-12-03' }], referenceDate)
+  const working = moveTaskStatus(tasks, 11, 'In progress', { base: referenceDate })
+  assert.equal(working[0].status, 'In progress')
+  assert.equal(working[0].done, false)
+  const done = moveTaskStatus(working, 11, 'Done', { base: referenceDate })
+  assert.equal(done[0].status, 'Done')
+  assert.equal(done[0].done, true)
+  assert.equal(done[0].completedAt, '2026-12-01')
+  const reopened = moveTaskStatus(done, 11, 'Todo', { base: referenceDate })
+  assert.equal(reopened[0].status, 'Todo')
+  assert.equal(reopened[0].done, false)
+})
+
+test('board ignores invalid statuses and unknown task ids', () => {
+  const tasks = normalizeTasks([{ id: 12, title: 'Keep me' }], referenceDate)
+  assert.equal(moveTaskStatus(tasks, 12, 'Blocked'), tasks)
+  assert.equal(moveTaskStatus(tasks, 99, 'Done'), tasks)
 })
