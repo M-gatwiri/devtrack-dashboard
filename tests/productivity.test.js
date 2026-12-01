@@ -184,11 +184,13 @@ test('workspace restore keeps empty workspaces valid and rejects malformed proje
 })
 
 test('task details normalize checklists, links, notes, and dependencies safely', () => {
-  const [task] = normalizeTasks([{ id: 1, title: 'Details', subtasks: [' Review ', '', { text: 'Ship', done: true }], notes: 'A'.repeat(6000), links: ['https://example.com/a', 'javascript:alert(1)', 'not a url'], dependencies: [2, 1, 2, null] }], referenceDate)
+  const [task] = normalizeTasks([{ id: 1, title: 'Details', subtasks: [' Review ', '', { text: 'Ship', done: true }], notes: 'A'.repeat(6000), links: ['https://example.com/a', 'javascript:alert(1)', 'not a url'], dependencies: [2, 1, 2, null], comments: [{ text: 'Useful context' }, { text: 12 }], attachments: [{ name: 'notes.txt', size: 10, data: 'data:text/plain;base64,WA==' }, { name: 'huge', data: 'x'.repeat(500000) }] }], referenceDate)
   assert.deepEqual(task.subtasks.map(item => [item.text, item.done]), [['Review', false], ['Ship', true]])
   assert.equal(task.notes.length, 5000)
   assert.deepEqual(task.links, ['https://example.com/a'])
   assert.deepEqual(task.dependencies, [2])
+  assert.deepEqual(task.comments.map(item => item.text), ['Useful context'])
+  assert.equal(task.attachments.length, 1)
   assert.deepEqual(normalizeSubtasks(null), [])
   assert.deepEqual(normalizeTaskLinks(['mailto:hello@example.com']), [])
 })

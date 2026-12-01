@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { activityReport, calculateStreak, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, toggleTaskCompletion } from './lib/productivity.js'
+import { activityReport, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, monthlyComparison, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion } from './lib/productivity.js'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check,
   CheckCircle2, ChevronDown, Circle, Clock3, Code2, Command, Flame, FolderKanban,
   Columns3, LayoutDashboard, ListTodo, Menu, Moon, MoreHorizontal, Pause, Play, Plus,
   Pencil, Repeat, Search, Settings, SlidersHorizontal, Sparkles, Sun, Target, Timer, TrendingUp, Trash2,
-  X, Zap,
+  X, Zap, Link2, ListChecks, MessageSquare, Paperclip,
 } from 'lucide-react'
 
 const initialTasks = [
@@ -95,13 +95,27 @@ function App() {
   const activeTaskCount = workspace.tasks.filter(task => !task.done).length
   const doneCount = workspace.tasks.filter(task => task.done).length
   const focusMinutes = workspace.focusSessions.reduce((total, session) => total + session.minutes, 0)
-  const toggleTask = id => setWorkspace(value => ({ ...value, tasks: toggleTaskCompletion(value.tasks, id) }))
-  const moveTask = (id, status) => setWorkspace(value => ({ ...value, tasks: moveTaskStatus(value.tasks, id, status) }))
+  const toggleTask = id => setWorkspace(value => {
+    const task = value.tasks.find(item => item.id === id)
+    if (task && !task.done && !canCompleteTask(task, value.tasks)) {
+      setNotice('Complete this task’s dependencies first')
+      return value
+    }
+    return { ...value, tasks: toggleTaskCompletion(value.tasks, id) }
+  })
+  const moveTask = (id, status) => setWorkspace(value => {
+    const task = value.tasks.find(item => item.id === id)
+    if (status === 'Done' && task && !task.done && !canCompleteTask(task, value.tasks)) {
+      setNotice('Complete this task’s dependencies first')
+      return value
+    }
+    return { ...value, tasks: moveTaskStatus(value.tasks, id, status) }
+  })
   const saveTask = fields => {
     const clean = fields.title.trim()
     if (!clean) { setNotice('Add a task name first'); return }
     const project = workspace.projects.find(item => item.name === fields.project)
-    const task = { ...fields, title: clean, tags: normalizeTaskTags(fields.tags), due: dueDateLabel(fields.dueDate), color: project?.color || 'violet' }
+    const task = { ...fields, title: clean, tags: normalizeTaskTags(fields.tags), subtasks: normalizeSubtasks(fields.subtasks), links: normalizeTaskLinks(fields.links), notes: String(fields.notes || '').slice(0, 5000), comments: Array.isArray(fields.comments) ? fields.comments.slice(-50) : [], dependencies: fields.dependencies || [], due: dueDateLabel(fields.dueDate), color: project?.color || 'violet' }
     setWorkspace(value => ({ ...value, tasks: editingTask ? value.tasks.map(item => item.id === editingTask.id ? { ...item, ...task } : item) : [{ id: Date.now(), ...task, done: false }, ...value.tasks] }))
     setShowAdd(false); setEditingTask(null); if (workspace.notifications.taskChanges) setNotice(editingTask ? 'Task updated' : 'Task added to your workspace')
   }
@@ -167,7 +181,7 @@ function App() {
         <Route path="*" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} focusMinutes={focusMinutes} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
       </Routes></div>
     </main>
-    {showAdd && <AddTaskDialog task={editingTask} initialDueDate={draftDueDate} projects={workspace.projects} onClose={() => { setShowAdd(false); setEditingTask(null); setDraftDueDate(null) }} onSave={fields => { saveTask(fields); setDraftDueDate(null) }} />}
+    {showAdd && <AddTaskDialog task={editingTask} initialDueDate={draftDueDate} projects={workspace.projects} tasks={workspace.tasks} onClose={() => { setShowAdd(false); setEditingTask(null); setDraftDueDate(null) }} onSave={fields => { saveTask(fields); setDraftDueDate(null) }} />}
     {projectDialog !== undefined && <ProjectDialog project={projectDialog} onClose={() => setProjectDialog(undefined)} onSave={saveProject} />}
     {shortcutsOpen && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setShortcutsOpen(false)}><section className="add-task-modal shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title"><div className="modal-top"><div><div className="section-overline">QUICK ACTIONS</div><h2 id="shortcuts-title">Keyboard shortcuts</h2></div><button className="icon-button subtle" aria-label="Close keyboard shortcuts" onClick={() => setShortcutsOpen(false)}><X size={19} /></button></div><ul className="shortcut-list"><li><span>Search tasks</span><kbd>Ctrl / ⌘ + K</kbd></li><li><span>Create a task</span><kbd>N</kbd></li><li><span>Show this guide</span><kbd>?</kbd></li><li><span>Close dialog or menu</span><kbd>Esc</kbd></li></ul></section></div>}
     {notice && <div className="toast" role="status"><CheckCircle2 size={17} />{notice}</div>}
@@ -264,7 +278,59 @@ function CalendarPage({ tasks, onAddDeadline }) {
     <div className="card settings-card"><div className="section-overline">WORKSPACE DATA</div><h2>Back up your work</h2><p>Export tasks, projects, focus history, and preferences to a JSON file.</p><div className="backup-actions"><button className="primary-button" onClick={onExport}>Export backup</button><button className="cancel-button" onClick={() => importInput.current?.click()}>Import backup</button><input ref={importInput} className="visually-hidden" type="file" accept="application/json,.json" aria-label="Choose workspace backup file" onChange={event => { const file = event.target.files?.[0]; if (file) onImport(file); event.target.value = '' }} /></div><p className="field-hint">Import replaces the workspace currently stored in this browser.</p></div>
   </div></>
 }
-function AddTaskDialog({ task, initialDueDate, projects, onClose, onSave }) { const [title, setTitle] = useState(task?.title || ''); const [project, setProject] = useState(task?.project || projects[0]?.name || 'Personal'); const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? (task?.due === 'No deadline' ? '' : task?.due === 'Tomorrow' ? dateOffset(1) : dateOffset(0))); const [priority, setPriority] = useState(task?.priority || 'Medium'); const [recurrence, setRecurrence] = useState(task?.recurrence || 'Never'); const [category, setCategory] = useState(task?.category || 'General'); const [tags, setTags] = useState(task?.tags?.join(', ') || ''); useEffect(() => { const close = event => event.key === 'Escape' && onClose(); window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [onClose]); return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><form className="add-task-modal" onSubmit={event => { event.preventDefault(); onSave({ title, project, dueDate, priority, category, tags, recurrence }) }}><div className="modal-top"><span className="stat-icon lavender"><ListTodo size={18} /></span><button type="button" className="icon-button subtle" onClick={onClose} aria-label="Close"><X size={19} /></button></div><div className="section-overline">A SMALL STEP FORWARD</div><h2>{task ? 'Update your task' : 'Create a task'}</h2><p>What would you like to make progress on?</p><label className="task-input-label" htmlFor="new-task">Task name</label><input id="new-task" autoFocus required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Polish the landing page" maxLength={120} /><div className="task-form-grid"><label><span>Project</span><select value={project} onChange={event => setProject(event.target.value)}><option>Personal</option>{projects.map(item => <option key={item.name}>{item.name}</option>)}</select></label><label><span>Due date</span><input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} /></label><label><span>Priority</span><select value={priority} onChange={event => setPriority(event.target.value)}>{['Low', 'Medium', 'High'].map(option => <option key={option}>{option}</option>)}</select></label><label><span>Repeat</span><select value={recurrence} onChange={event => setRecurrence(event.target.value)}>{['Never', 'Daily', 'Weekly', 'Monthly'].map(option => <option key={option}>{option}</option>)}</select></label></div><label className="task-input-label project-type-label" htmlFor="task-category">Category</label><select className="project-category-select" id="task-category" value={category} onChange={event => setCategory(event.target.value)}>{['General', 'Feature', 'Bug', 'Refactor', 'Documentation', 'Research'].map(option => <option key={option}>{option}</option>)}</select><label className="task-input-label project-type-label" htmlFor="task-tags">Tags <span className="field-hint">comma separated</span></label><input id="task-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="e.g. frontend, urgent" maxLength={180} /><div className="modal-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button">{task ? <Check size={16} /> : <Plus size={16} />}{task ? 'Save changes' : 'Add task'}</button></div></form></div> }
+function AddTaskDialog({ task, initialDueDate, projects, tasks, onClose, onSave }) {
+  const [title, setTitle] = useState(task?.title || '')
+  const [project, setProject] = useState(task?.project || projects[0]?.name || 'Personal')
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? initialDueDate ?? (task?.due === 'No deadline' ? '' : task?.due === 'Tomorrow' ? dateOffset(1) : dateOffset(0)))
+  const [priority, setPriority] = useState(task?.priority || 'Medium')
+  const [recurrence, setRecurrence] = useState(task?.recurrence || 'Never')
+  const [category, setCategory] = useState(task?.category || 'General')
+  const [tags, setTags] = useState(task?.tags?.join(', ') || '')
+  const [subtasks, setSubtasks] = useState((task?.subtasks || []).map(item => item.text).join('\n'))
+  const [notes, setNotes] = useState(task?.notes || '')
+  const [links, setLinks] = useState((task?.links || []).join('\n'))
+  const [dependencies, setDependencies] = useState(task?.dependencies || [])
+  const [comments, setComments] = useState(task?.comments || [])
+  const [comment, setComment] = useState('')
+  const [attachments, setAttachments] = useState(task?.attachments || [])
+  const [error, setError] = useState('')
+  const fileRef = useRef(null)
+  useEffect(() => { const close = event => event.key === 'Escape' && onClose(); window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [onClose])
+  const addAttachment = event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > 300 * 1024) { setError('Attachments must be 300 KB or smaller to fit safely in your local workspace.'); return }
+    const reader = new FileReader()
+    reader.onload = () => setAttachments(current => [...current, { name: file.name.slice(0, 120), type: file.type, size: file.size, data: reader.result }].slice(0, 10))
+    reader.onerror = () => setError('This file could not be read. Try another file.')
+    reader.readAsDataURL(file)
+  }
+  const save = event => {
+    event.preventDefault()
+    if (!title.trim()) { setError('Enter a task name.'); return }
+    const rawLinks = links.split('\n').map(value => value.trim()).filter(Boolean)
+    if (normalizeTaskLinks(rawLinks).length !== rawLinks.length) { setError('Each task link must be a valid http or https URL.'); return }
+    const selectedDependencies = dependencies.filter(id => String(id) !== String(task?.id))
+    onSave({ title, project, dueDate, priority, category, tags, recurrence, notes, links: rawLinks, subtasks: subtasks.split('\n').map(text => text.trim()).filter(Boolean).map((text, index) => ({ id: `subtask-${index}`, text, done: task?.subtasks?.find(item => item.text === text)?.done || false })), dependencies: selectedDependencies, comments: [...comments, ...(comment.trim() ? [{ id: Date.now(), text: comment.trim(), date: dateOffset(0) }] : [])], attachments })
+  }
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><form className="add-task-modal task-detail-modal" onSubmit={save} noValidate>
+    <div className="modal-top"><span className="stat-icon lavender"><ListTodo size={18} /></span><button type="button" className="icon-button subtle" onClick={onClose} aria-label="Close"><X size={19} /></button></div>
+    <div className="section-overline">A SMALL STEP FORWARD</div><h2>{task ? 'Update your task' : 'Create a task'}</h2><p>Plan the details, links, and next steps for this task.</p>
+    <label className="task-input-label" htmlFor="new-task">Task name</label><input id="new-task" autoFocus required value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Polish the landing page" maxLength={120} />
+    <div className="task-form-grid"><label><span>Project</span><select value={project} onChange={event => setProject(event.target.value)}><option>Personal</option>{projects.map(item => <option key={item.name}>{item.name}</option>)}</select></label><label><span>Due date</span><input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} /></label><label><span>Priority</span><select value={priority} onChange={event => setPriority(event.target.value)}>{['Low', 'Medium', 'High'].map(option => <option key={option}>{option}</option>)}</select></label><label><span>Repeat</span><select value={recurrence} onChange={event => setRecurrence(event.target.value)}>{['Never', 'Daily', 'Weekly', 'Monthly'].map(option => <option key={option}>{option}</option>)}</select></label></div>
+    <label className="task-input-label project-type-label" htmlFor="task-category">Category</label><select className="project-category-select" id="task-category" value={category} onChange={event => setCategory(event.target.value)}>{['General', 'Feature', 'Bug', 'Refactor', 'Documentation', 'Research'].map(option => <option key={option}>{option}</option>)}</select>
+    <label className="task-input-label project-type-label" htmlFor="task-tags">Tags <span className="field-hint">comma separated</span></label><input id="task-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="e.g. frontend, urgent" maxLength={180} />
+    <label className="task-input-label project-type-label" htmlFor="task-checklist"><ListChecks size={14} /> Checklist <span className="field-hint">one item per line</span></label><textarea id="task-checklist" rows="3" value={subtasks} onChange={event => setSubtasks(event.target.value)} placeholder="Break the task into small steps" />
+    <label className="task-input-label project-type-label" htmlFor="task-notes">Notes</label><textarea id="task-notes" rows="3" maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Context, acceptance criteria, or reminders" />
+    <label className="task-input-label project-type-label" htmlFor="task-links"><Link2 size={14} /> Links <span className="field-hint">one http(s) link per line</span></label><textarea id="task-links" rows="2" value={links} onChange={event => setLinks(event.target.value)} placeholder="https://example.com/spec" />
+    {tasks.filter(item => String(item.id) !== String(task?.id) && !item.archivedAt).length > 0 && <fieldset className="task-dependencies"><legend>Depends on</legend>{tasks.filter(item => String(item.id) !== String(task?.id) && !item.archivedAt).map(item => <label key={item.id}><input type="checkbox" checked={dependencies.some(id => String(id) === String(item.id))} onChange={event => setDependencies(current => event.target.checked ? [...current, item.id] : current.filter(id => String(id) !== String(item.id)))} />{item.title}{item.done ? ' · complete' : ''}</label>)}</fieldset>}
+    <div className="task-detail-tools"><div><label className="task-input-label" htmlFor="task-file"><Paperclip size={14} /> Attach a file <span className="field-hint">max 300 KB</span></label><input ref={fileRef} id="task-file" type="file" onChange={addAttachment} /></div>{attachments.length > 0 && <ul className="task-attachment-list">{attachments.map((file, index) => <li key={`${file.name}-${index}`}><a href={file.data} download={file.name}>{file.name}</a><button type="button" className="text-button" onClick={() => setAttachments(items => items.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></li>)}</ul>}</div>
+    <div className="task-comments"><div className="task-input-label"><MessageSquare size={14} /> Comments and notes</div>{comments.slice(-5).map(item => <p className="task-comment" key={item.id}>{item.text}<small>{item.date}</small></p>)}<textarea rows="2" value={comment} onChange={event => setComment(event.target.value)} placeholder="Add a comment" maxLength={1000} /></div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="modal-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button">{task ? <Check size={16} /> : <Plus size={16} />}{task ? 'Save changes' : 'Add task'}</button></div>
+  </form></div>
+}
 function ProjectDialog({ project, onClose, onSave }) { const [name, setName] = useState(project?.name || ''); const [tag, setTag] = useState(project?.tag || 'DEVELOPMENT'); useEffect(() => { const close = event => event.key === 'Escape' && onClose(); window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [onClose]); return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><form className="add-task-modal" onSubmit={event => { event.preventDefault(); onSave({ name, tag }) }}><div className="modal-top"><span className="stat-icon mint"><FolderKanban size={18} /></span><button type="button" className="icon-button subtle" onClick={onClose} aria-label="Close"><X size={19} /></button></div><div className="section-overline">GIVE YOUR IDEA A HOME</div><h2>{project ? 'Edit project' : 'Create a project'}</h2><p>Set up a dedicated space for the work you care about.</p><label className="task-input-label" htmlFor="project-name">Project name</label><input id="project-name" autoFocus required value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Portfolio refresh" maxLength={50} /><label className="task-input-label project-type-label" htmlFor="project-tag">Category</label><select className="project-category-select" id="project-tag" value={tag} onChange={event => setTag(event.target.value)}>{['DEVELOPMENT', 'DESIGN', 'DOCS', 'PERSONAL', 'RESEARCH'].map(option => <option key={option}>{option}</option>)}</select><div className="modal-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button">{project ? <Check size={16} /> : <Plus size={16} />}{project ? 'Save project' : 'Create project'}</button></div></form></div> }
 
 export default App
