@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -77,7 +77,7 @@ test('recurring deadlines roll forward and clamp monthly dates to month end', ()
 })
 
 test('completing a recurring task schedules one next occurrence and undo removes it', () => {
-  const source = [{ id: 7, title: 'Review inbox', dueDate: '2026-12-01', due: 'Today', recurrence: 'Daily', done: false, tags: ['work'] }]
+  const source = [{ id: 7, title: 'Review inbox', dueDate: '2026-12-01', due: 'Today', recurrence: 'Daily', done: false, tags: ['work'], subtasks: [{ id: 's1', text: 'Check notes', done: false }] }]
   const completed = toggleTaskCompletion(source, 7, { base: referenceDate, idFactory: () => 42 })
   assert.equal(completed.length, 2)
   assert.equal(completed[0].done, true)
@@ -85,6 +85,7 @@ test('completing a recurring task schedules one next occurrence and undo removes
   assert.equal(completed[1].dueDate, '2026-12-02')
   assert.equal(completed[1].repeatGroupId, 7)
   assert.equal(completed[1].tags[0], 'work')
+  assert.equal(completed[1].subtasks[0].done, false)
 
   const undone = toggleTaskCompletion(completed, 7, { base: referenceDate })
   assert.equal(undone.length, 1)
@@ -184,7 +185,7 @@ test('workspace restore keeps empty workspaces valid and rejects malformed proje
 })
 
 test('task details normalize checklists, links, notes, and dependencies safely', () => {
-  const [task] = normalizeTasks([{ id: 1, title: 'Details', subtasks: [' Review ', '', { text: 'Ship', done: true }], notes: 'A'.repeat(6000), links: ['https://example.com/a', 'javascript:alert(1)', 'not a url'], dependencies: [2, 1, 2, null], comments: [{ text: 'Useful context' }, { text: 12 }], attachments: [{ name: 'notes.txt', size: 10, data: 'data:text/plain;base64,WA==' }, { name: 'huge', data: 'x'.repeat(500000) }] }], referenceDate)
+  const [task] = normalizeTasks([{ id: 1, title: 'Details', subtasks: [' Review ', '', { text: 'Ship', done: true }], notes: 'A'.repeat(6000), links: ['https://example.com/a', 'javascript:alert(1)', 'not a url'], dependencies: [2, 1, 2, null], comments: [{ text: 'Useful context' }, { text: 12 }], attachments: [{ name: 'notes.txt', size: 10, data: 'data:text/plain;base64,WA==' }, { name: 'unsafe.txt', data: 'javascript:alert(1)' }, { name: 'huge', data: 'x'.repeat(500000) }] }], referenceDate)
   assert.deepEqual(task.subtasks.map(item => [item.text, item.done]), [['Review', false], ['Ship', true]])
   assert.equal(task.notes.length, 5000)
   assert.deepEqual(task.links, ['https://example.com/a'])
@@ -247,6 +248,15 @@ test('dependency cycle detection prevents deadlocked task graphs', () => {
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 3), true)
 })
 
+test('incomplete checklist items block completion and are removed cleanly with their dependencies', () => {
+  const task = { id: 2, dependencies: [1], subtasks: [{ id: 's', text: 'Verify', done: false }] }
+  assert.equal(canCompleteTask(task, [{ id: 1, done: true }, task]), false)
+  assert.equal(canCompleteTask({ ...task, subtasks: [{ id: 's', text: 'Verify', done: true }] }, [{ id: 1, done: true }, task]), true)
+  const updated = deleteTasks([{ id: 1 }, task, { id: 3, dependencies: [1, 2] }], [1])
+  assert.deepEqual(updated.map(item => item.id), [2, 3])
+  assert.deepEqual(updated.map(item => item.dependencies || []), [[], [2]])
+})
+
 test('workspace settings clamp custom timer lengths and persist widget preferences', () => {
   const restored = restoreWorkspaceData({ tasks: [], projects: [], focusMinutes: 7, dashboard: { compact: true, widgets: { activity: false, focus: true } } })
   assert.equal(restored.focusMinutes, 7)
@@ -254,6 +264,12 @@ test('workspace settings clamp custom timer lengths and persist widget preferenc
   assert.equal(restored.dashboard.widgets.activity, false)
   assert.equal(restored.dashboard.widgets.projects, true)
   assert.equal(restoreWorkspaceData({ tasks: [], projects: [], focusMinutes: 300 }).focusMinutes, 120)
+})
+
+test('workspace restore removes dangling dependency ids and normalizes project archives', () => {
+  const restored = restoreWorkspaceData({ tasks: [{ id: 1, title: 'Blocked', dependencies: [2] }], projects: [{ name: 'Project', archivedAt: 'not-a-date' }] })
+  assert.deepEqual(restored.tasks[0].dependencies, [])
+  assert.equal(restored.projects[0].archivedAt, '')
 })
 
 test('CSV export neutralizes spreadsheet formula cells', () => {

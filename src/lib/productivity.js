@@ -17,8 +17,8 @@ export function normalizeTasks(tasks, base = new Date()) {
     return {
       ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
-      links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => id !== task.id && (typeof id === 'string' || Number.isFinite(id))))] : [],
-      archivedAt: typeof task.archivedAt === 'string' ? task.archivedAt : '',
+      links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
+      archivedAt: typeof task.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.archivedAt) ? task.archivedAt : '',
       comments: Array.isArray(task.comments) ? task.comments.filter(item => item && typeof item.text === 'string').slice(-50).map(item => ({ id: item.id ?? Date.now(), text: item.text.slice(0, 1000), date: typeof item.date === 'string' ? item.date : '' })) : [],
       attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && /^data:[^;,]+;base64,[a-z\d+/]+=*$/i.test(file.data) && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
     }
@@ -48,7 +48,9 @@ export function normalizeTaskLinks(value) {
 
 export function canCompleteTask(task, tasks) {
   const byId = new Map(tasks.map(item => [String(item.id), item]))
-  return (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
+  const dependenciesDone = (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
+  const checklistDone = (task.subtasks || []).every(item => item.done)
+  return dependenciesDone && checklistDone
 }
 
 export function wouldCreateDependencyCycle(tasks, taskId, dependencyId) {
@@ -71,6 +73,11 @@ export function archiveTask(tasks, taskId, date = dateOffset(0)) {
 
 export function restoreTask(tasks, taskId) {
   return tasks.map(task => task.id === taskId ? { ...task, archivedAt: '' } : task)
+}
+
+export function deleteTasks(tasks, taskIds) {
+  const removed = new Set(taskIds.map(String))
+  return tasks.filter(task => !removed.has(String(task.id))).map(task => ({ ...task, dependencies: (task.dependencies || []).filter(id => !removed.has(String(id))) }))
 }
 
 export function duplicateTask(tasks, taskId, idFactory = Date.now) {
@@ -108,7 +115,7 @@ export function tasksToCsv(tasks) {
     const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
     return `"${safeText.replaceAll('"', '""')}"`
   }
-  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
+  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
@@ -116,9 +123,12 @@ export function restoreWorkspaceData(data) {
   if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.projects)) throw new Error('Backup must include tasks and projects')
   if (data.tasks.some(task => !task || typeof task.title !== 'string' || !task.title.trim())) throw new Error('Backup contains an invalid task')
   if (data.projects.some(project => !project || typeof project.name !== 'string' || !project.name.trim())) throw new Error('Backup contains an invalid project')
+  const tasks = normalizeTasks(data.tasks)
+  const taskIds = new Set(tasks.map(task => String(task.id)))
+  for (const task of tasks) task.dependencies = task.dependencies.filter(id => taskIds.has(String(id)))
   return {
-    tasks: normalizeTasks(data.tasks),
-    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' ? project.archivedAt : '' })),
+    tasks,
+    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',
@@ -189,7 +199,7 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, status: 'Done', done: true, completedAt: dateOffset(0, base) }
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
   const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base)
-  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined }
+  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [] }
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }
 

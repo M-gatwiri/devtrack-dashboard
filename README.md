@@ -9,44 +9,49 @@ npm install
 npm run dev
 ```
 
-Create and preview a production build with `npm run build` and `npm run preview`. Run the automated utility suite with `npm test`.
+Create a production build with `npm run build` and preview it with `npm run preview`.
 
-## Features
+## Workspace features
 
-- Overview dashboard with productivity statistics, streaks, daily goal progress, and interactive 7-day or 30-day activity reports.
-- Task creation, editing, deletion, completion, priority, categories, tags, due dates, recurrence, search, filtering, and sorting.
-- Drag-and-drop Kanban board with project filtering, keyboard movement, and touch-friendly status selection.
-- Project management and a monthly calendar with date selection, selected-day agenda, and date-prefilled deadline creation.
-- Pomodoro timer with configurable focus lengths, session history, and per-session activity tracking.
-- Customizable task and focus goals, notification preferences, and light or dark appearance.
-- JSON workspace export and validated import from Settings.
-- Responsive mobile navigation and reduced-motion support.
+- Overview dashboard with productivity statistics, streaks, daily goals, weekly and monthly activity charts, and month-over-month comparisons.
+- Custom dashboard widget visibility and compact spacing, saved with the workspace.
+- Task creation, editing, deletion, duplication, archiving and restore, recent completion view, priority, categories, tags, deadlines, and recurring schedules.
+- Task checklists, notes, dated comments, HTTP(S) links, and small file attachments. Attachments are saved locally as data URLs, up to 300 KB each and ten per task.
+- Task dependencies prevent completion while prerequisites or checklist items remain incomplete. Cycles are rejected.
+- Search across task details and projects. Filter tasks by status, priority, category, tag, project, and sort order; bulk archive, restore, and delete tasks.
+- Project management, project duplication with a fresh copy of its tasks, archive and restore, and starter project templates.
+- Project-filtered Kanban board with drag and drop, keyboard movement, and touch-friendly status controls.
+- Navigable monthly calendar with a selected-day agenda and date-prefilled task creation.
+- Pomodoro timer with preset or custom focus lengths and saved session history.
+- Daily productivity goals, streaks, light and dark themes, configurable dashboard widgets, and in-app notification preferences for task changes, overdue work, today's deadlines, upcoming deadlines, and focus sessions.
+- JSON workspace backup and restore, recovery snapshot for unreadable local workspace data, and spreadsheet-safe CSV task export.
+- Responsive mobile navigation, keyboard shortcuts, accessible labels and dialog semantics, and reduced-motion support.
 
 ## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+K` or `⌘+K` | Focus task search |
+| `Ctrl+K` or `Cmd+K` | Focus workspace search |
 | `N` | Create a task |
 | `?` | Open the shortcut guide |
 | `Esc` | Close a dialog or mobile menu |
-| `←` / `→` while a Kanban task card is focused | Move the task between columns |
+| `Left` / `Right` while a Kanban card is focused | Move the task between columns |
 
-Shortcuts are ignored while typing in an input, select, or text area.
+Shortcuts are ignored while typing in a field.
 
-## Data and backups
+## Data and privacy
 
-Workspace data is stored in LocalStorage under `devtrack.workspace.v1`. The first visit loads sample tasks and projects. Clearing that browser storage resets the workspace to the sample data.
+Workspace data is stored in LocalStorage under `devtrack.workspace.v1`. No server account is required. The first visit loads sample tasks and projects. Task file attachments are stored in the same browser storage, so keep them small and export backups regularly.
 
-Use **Settings → Workspace Data** to download a JSON backup or restore one. Import replaces the workspace in the current browser. The importer validates required task and project records, normalizes supported preferences, and ignores malformed focus-session entries.
+Use **Settings → Workspace Data** to export or restore a JSON backup. Import validates and normalizes task, project, timer, dashboard, and notification data before replacing the current workspace. When startup encounters unreadable workspace data, it saves the original value as `devtrack.workspace.v1.recovery`; Settings provides a recovery action for compatible snapshots.
 
-## Checks
+Use **My tasks → Export CSV** to download task details, including archive state, in a spreadsheet-compatible format.
 
-The project uses Node's built-in test runner; no separate test framework is required.
+## Verification
+
+The project uses Node's built-in test runner. The utility tests exercise filtering, recurrence, status transitions, dependency graphs, checklist completion, backup normalization, reporting, CSV escaping, and task/project archive and duplication behavior.
 
 ```sh
 npm test
 npm run build
 ```
-
-The tests cover date handling, task filtering and sorting, recurrence, Kanban status changes, report aggregation, backup validation, and daily-goal calculations.
