@@ -72,6 +72,20 @@ export function calculateStreak(tasks, base = new Date()) {
   return streak
 }
 
+export function activityReport(tasks, focusSessions, days = 7, base = new Date()) {
+  const length = days === 30 ? 30 : 7
+  const series = Array.from({ length }, (_, index) => {
+    const date = dateOffset(index - (length - 1), base)
+    return {
+      date,
+      day: new Date(`${date}T12:00:00`).toLocaleDateString('en', { weekday: 'short' }).toUpperCase(),
+      completeCount: tasks.filter(task => task.completedAt === date).length,
+      focusMinutes: focusSessions.filter(session => session.date === date).reduce((total, session) => total + session.minutes, 0),
+    }
+  })
+  return { series, totalCompleted: series.reduce((total, day) => total + day.completeCount, 0), totalFocus: series.reduce((total, day) => total + day.focusMinutes, 0) }
+}
+
 export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)

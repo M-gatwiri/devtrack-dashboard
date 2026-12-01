@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -117,4 +117,17 @@ test('board ignores invalid statuses and unknown task ids', () => {
   const tasks = normalizeTasks([{ id: 12, title: 'Keep me' }], referenceDate)
   assert.equal(moveTaskStatus(tasks, 12, 'Blocked'), tasks)
   assert.equal(moveTaskStatus(tasks, 99, 'Done'), tasks)
+})
+
+test('activity reports aggregate the selected weekly and monthly windows', () => {
+  const tasks = [{ completedAt: '2026-12-01' }, { completedAt: '2026-11-02' }, { completedAt: '2026-10-31' }]
+  const sessions = [{ date: '2026-12-01', minutes: 25 }, { date: '2026-11-02', minutes: 50 }]
+  const week = activityReport(tasks, sessions, 7, referenceDate)
+  assert.equal(week.series.length, 7)
+  assert.equal(week.totalCompleted, 1)
+  assert.equal(week.totalFocus, 25)
+  const month = activityReport(tasks, sessions, 30, referenceDate)
+  assert.equal(month.series.length, 30)
+  assert.equal(month.totalCompleted, 2)
+  assert.equal(month.totalFocus, 75)
 })
