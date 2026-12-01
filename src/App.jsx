@@ -33,8 +33,8 @@ function readWorkspace() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}')
     const tasks = normalizeTasks(saved.tasks || initialTasks)
-    return { tasks, projects: saved.projects || initialProjects, focusSessions: saved.focusSessions || [], focusMinutes: [15, 25, 45, 60].includes(saved.focusMinutes) ? saved.focusMinutes : 25, goals: saved.goals || { tasks: 3, focusMinutes: 60 }, theme: saved.theme || 'light' }
-  } catch { return { tasks: initialTasks, projects: initialProjects, focusSessions: [], focusMinutes: 25, goals: { tasks: 3, focusMinutes: 60 }, theme: 'light' } }
+    return { tasks, projects: saved.projects || initialProjects, focusSessions: saved.focusSessions || [], focusMinutes: [15, 25, 45, 60].includes(saved.focusMinutes) ? saved.focusMinutes : 25, goals: saved.goals || { tasks: 3, focusMinutes: 60 }, notifications: { taskChanges: saved.notifications?.taskChanges !== false, focusSessions: saved.notifications?.focusSessions !== false, deadlines: saved.notifications?.deadlines !== false }, theme: saved.theme || 'light' }
+  } catch { return { tasks: initialTasks, projects: initialProjects, focusSessions: [], focusMinutes: 25, goals: { tasks: 3, focusMinutes: 60 }, notifications: { taskChanges: true, focusSessions: true, deadlines: true }, theme: 'light' } }
 }
 
 function App() {
@@ -52,6 +52,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const location = useLocation()
   const searchInput = useRef(null)
+  const deadlineNoticeShown = useRef(false)
 
   useEffect(() => { localStorage.setItem(key, JSON.stringify(workspace)) }, [workspace])
   useEffect(() => { document.documentElement.dataset.theme = workspace.theme }, [workspace.theme])
@@ -66,9 +67,15 @@ function App() {
     if (!timerOn || seconds !== 0) return
     setTimerOn(false)
     setSeconds(workspace.focusMinutes * 60)
+    if (workspace.notifications.focusSessions) setNotice('Focus session complete')
     setWorkspace(current => ({ ...current, focusSessions: [...current.focusSessions, { id: Date.now(), date: dateOffset(0), minutes: current.focusMinutes }] }))
   }, [timerOn, seconds, workspace.focusMinutes])
   useEffect(() => { if (!notice) return undefined; const timeout = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(timeout) }, [notice])
+  useEffect(() => {
+    if (!workspace.notifications.deadlines || deadlineNoticeShown.current) return
+    const dueToday = workspace.tasks.filter(task => !task.done && task.dueDate === dateOffset(0)).length
+    if (dueToday) { setNotice(`${dueToday} ${dueToday === 1 ? 'task is' : 'tasks are'} due today`); deadlineNoticeShown.current = true }
+  }, [workspace.notifications.deadlines, workspace.tasks])
   useEffect(() => {
     const handleShortcut = event => {
       const target = event.target
@@ -95,10 +102,10 @@ function App() {
     const project = workspace.projects.find(item => item.name === fields.project)
     const task = { ...fields, title: clean, tags: normalizeTaskTags(fields.tags), due: dueDateLabel(fields.dueDate), color: project?.color || 'violet' }
     setWorkspace(value => ({ ...value, tasks: editingTask ? value.tasks.map(item => item.id === editingTask.id ? { ...item, ...task } : item) : [{ id: Date.now(), ...task, done: false }, ...value.tasks] }))
-    setShowAdd(false); setEditingTask(null); setNotice(editingTask ? 'Task updated' : 'Task added to your workspace')
+    setShowAdd(false); setEditingTask(null); if (workspace.notifications.taskChanges) setNotice(editingTask ? 'Task updated' : 'Task added to your workspace')
   }
   const openTaskEditor = task => { setEditingTask(task); setShowAdd(true) }
-  const deleteTask = id => { setWorkspace(value => ({ ...value, tasks: value.tasks.filter(task => task.id !== id) })); setNotice('Task deleted') }
+  const deleteTask = id => { setWorkspace(value => ({ ...value, tasks: value.tasks.filter(task => task.id !== id) })); if (workspace.notifications.taskChanges) setNotice('Task deleted') }
   const addCalendarDeadline = date => { setDraftDueDate(date || dateOffset(0)); setShowAdd(true) }
   const saveProject = fields => {
     const name = fields.name.trim()
@@ -252,6 +259,7 @@ function CalendarPage({ tasks, onAddDeadline }) {
     <div className="card settings-card"><div className="section-overline">FOCUS PREFERENCES</div><h2>Choose your focus length</h2><p>Completed sessions are saved to your activity history.</p><div className="focus-duration-options">{[15, 25, 45, 60].map(minutes => <button key={minutes} className={`theme-option ${workspace.focusMinutes === minutes ? 'chosen' : ''}`} aria-pressed={workspace.focusMinutes === minutes} onClick={() => setWorkspace(value => ({ ...value, focusMinutes: minutes }))}>{minutes} min{workspace.focusMinutes === minutes && <CheckCircle2 size={16} />}</button>)}</div><h3 className="history-heading">Recent focus sessions</h3>{sessions.length ? <ul className="focus-history">{sessions.map(session => <li key={session.id}><span>{new Date(`${session.date}T12:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}</span><strong>{session.minutes} min</strong></li>)}</ul> : <p className="history-empty">Finished focus sessions will appear here.</p>}</div>
     <div className="card settings-card"><div className="section-overline">PRODUCTIVITY GOALS</div><h2>Set a daily target</h2><p>Your dashboard shows today's progress against these goals.</p><div className="goal-settings-fields"><label>Tasks per day<input type="number" min="1" max="20" value={workspace.goals.tasks} onChange={event => setWorkspace(value => ({ ...value, goals: { ...value.goals, tasks: Math.min(20, Math.max(1, Number(event.target.value) || 1)) } }))} /></label><label>Focus minutes per day<input type="number" min="15" max="480" step="15" value={workspace.goals.focusMinutes} onChange={event => setWorkspace(value => ({ ...value, goals: { ...value.goals, focusMinutes: Math.min(480, Math.max(15, Number(event.target.value) || 15)) } }))} /></label></div></div>
     <div className="card settings-card"><div className="section-overline">YOUR PROFILE</div><h2>Alex Morgan</h2><p>Product designer · Studio workspace</p><div className="settings-profile"><div className="profile-avatar big-avatar">AM</div><div><strong>Personal productivity</strong><span>Member since October 2024</span></div></div></div>
+    <div className="card settings-card"><div className="section-overline">NOTIFICATIONS</div><h2>Choose what to hear about</h2><p>Control small in-app alerts while DevTrack is open.</p><div className="notification-options">{[['taskChanges', 'Task changes', 'Confirm task edits and removals'], ['focusSessions', 'Focus sessions', 'Tell me when a timer finishes'], ['deadlines', 'Deadlines', 'Show a reminder when tasks are due today']].map(([key, label, description]) => <label className="notification-option" key={key}><span><strong>{label}</strong><small>{description}</small></span><input type="checkbox" checked={workspace.notifications[key]} onChange={event => setWorkspace(value => ({ ...value, notifications: { ...value.notifications, [key]: event.target.checked } }))} /></label>)}</div></div>
     <div className="card settings-card"><div className="section-overline">WORKSPACE DATA</div><h2>Back up your work</h2><p>Export tasks, projects, focus history, and preferences to a JSON file.</p><div className="backup-actions"><button className="primary-button" onClick={onExport}>Export backup</button><button className="cancel-button" onClick={() => importInput.current?.click()}>Import backup</button><input ref={importInput} className="visually-hidden" type="file" accept="application/json,.json" aria-label="Choose workspace backup file" onChange={event => { const file = event.target.files?.[0]; if (file) onImport(file); event.target.value = '' }} /></div><p className="field-hint">Import replaces the workspace currently stored in this browser.</p></div>
   </div></>
 }

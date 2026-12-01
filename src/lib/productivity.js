@@ -29,6 +29,11 @@ export function restoreWorkspaceData(data) {
     focusMinutes: [15, 25, 45, 60].includes(data.focusMinutes) ? data.focusMinutes : 25,
     theme: data.theme === 'dark' ? 'dark' : 'light',
     goals: { tasks: clampGoal(data.goals?.tasks, 3, 1, 20), focusMinutes: clampGoal(data.goals?.focusMinutes, 60, 15, 480) },
+    notifications: {
+      taskChanges: data.notifications?.taskChanges !== false,
+      focusSessions: data.notifications?.focusSessions !== false,
+      deadlines: data.notifications?.deadlines !== false,
+    },
   }
 }
 

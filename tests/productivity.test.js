@@ -133,12 +133,14 @@ test('activity reports aggregate the selected weekly and monthly windows', () =>
 })
 
 test('workspace backup restore validates core data and normalizes preferences', () => {
-  const restored = restoreWorkspaceData({ tasks: [{ id: 20, title: 'Saved task' }], projects: [{ name: 'Saved project' }], focusSessions: [{ minutes: 25, date: '2026-12-01' }, { minutes: -1, date: '2026-12-01' }], focusMinutes: 45, goals: { tasks: 5, focusMinutes: 90 }, theme: 'dark' })
+  const restored = restoreWorkspaceData({ tasks: [{ id: 20, title: 'Saved task' }], projects: [{ name: 'Saved project' }], focusSessions: [{ minutes: 25, date: '2026-12-01' }, { minutes: -1, date: '2026-12-01' }], focusMinutes: 45, goals: { tasks: 5, focusMinutes: 90 }, notifications: { deadlines: false }, theme: 'dark' })
   assert.equal(restored.tasks[0].category, 'General')
   assert.equal(restored.focusSessions.length, 1)
   assert.equal(restored.focusMinutes, 45)
   assert.equal(restored.theme, 'dark')
   assert.equal(restored.goals.tasks, 5)
+  assert.equal(restored.notifications.deadlines, false)
+  assert.equal(restored.notifications.focusSessions, true)
   assert.throws(() => restoreWorkspaceData({ tasks: [] }))
   assert.throws(() => restoreWorkspaceData({ tasks: [{ title: '  ' }], projects: [] }))
 })
