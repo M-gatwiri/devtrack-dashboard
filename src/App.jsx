@@ -1,0 +1,136 @@
+import { useEffect, useMemo, useState } from 'react'
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import {
+  Activity, ArrowDown, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check,
+  CheckCircle2, ChevronDown, Circle, Clock3, Code2, Command, Flame, FolderKanban,
+  LayoutDashboard, ListTodo, Menu, Moon, MoreHorizontal, Pause, Play, Plus,
+  Search, Settings, SlidersHorizontal, Sparkles, Sun, Target, Timer, TrendingUp,
+  X, Zap,
+} from 'lucide-react'
+
+const initialTasks = [
+  { id: 1, title: 'Ship the new onboarding flow', project: 'Orbit Design System', color: 'violet', due: 'Today', priority: 'High', done: false },
+  { id: 2, title: 'Review pull requests from the team', project: 'Mobile App v2', color: 'mint', due: 'Today', priority: 'Medium', done: false },
+  { id: 3, title: 'Update API integration docs', project: 'API Documentation', color: 'amber', due: 'Tomorrow', priority: 'Low', done: true },
+  { id: 4, title: 'Fix responsive navigation states', project: 'Orbit Design System', color: 'violet', due: 'Dec 05', priority: 'Medium', done: false },
+]
+const initialProjects = [
+  { name: 'Orbit Design System', tag: 'DESIGN', color: 'violet', progress: 72, tasks: '18 / 25', initials: 'OD' },
+  { name: 'Mobile App v2', tag: 'DEVELOPMENT', color: 'mint', progress: 48, tasks: '12 / 25', initials: 'MA' },
+  { name: 'API Documentation', tag: 'DOCS', color: 'amber', progress: 86, tasks: '19 / 22', initials: 'API' },
+]
+const navItems = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/tasks', label: 'My tasks', icon: ListTodo, count: '8' },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+]
+const key = 'devtrack.workspace.v1'
+
+function readWorkspace() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || '{}')
+    return { tasks: saved.tasks || initialTasks, projects: saved.projects || initialProjects, theme: saved.theme || 'light', streak: saved.streak || 12 }
+  } catch { return { tasks: initialTasks, projects: initialProjects, theme: 'light', streak: 12 } }
+}
+
+function App() {
+  const [workspace, setWorkspace] = useState(readWorkspace)
+  const [page, setPage] = useState('Overview')
+  const [query, setQuery] = useState('')
+  const [showAdd, setShowAdd] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [seconds, setSeconds] = useState(25 * 60)
+  const [timerOn, setTimerOn] = useState(false)
+  const [notice, setNotice] = useState('')
+  const location = useLocation()
+
+  useEffect(() => { localStorage.setItem(key, JSON.stringify(workspace)) }, [workspace])
+  useEffect(() => { document.documentElement.dataset.theme = workspace.theme }, [workspace.theme])
+  useEffect(() => { const match = navItems.find(item => item.to === location.pathname); setPage(match?.label || 'Settings') }, [location.pathname])
+  useEffect(() => {
+    if (!timerOn) return undefined
+    const interval = window.setInterval(() => setSeconds(value => value <= 1 ? 25 * 60 : value - 1), 1000)
+    return () => window.clearInterval(interval)
+  }, [timerOn])
+  useEffect(() => { if (!notice) return undefined; const timeout = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(timeout) }, [notice])
+
+  const visibleTasks = useMemo(() => workspace.tasks.filter(task => `${task.title} ${task.project} ${task.priority}`.toLowerCase().includes(query.toLowerCase())), [workspace.tasks, query])
+  const doneCount = workspace.tasks.filter(task => task.done).length
+  const toggleTask = id => setWorkspace(value => ({ ...value, tasks: value.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) }))
+  const addTask = title => {
+    const clean = title.trim()
+    if (!clean) { setNotice('Add a task name first'); return }
+    setWorkspace(value => ({ ...value, tasks: [{ id: Date.now(), title: clean, project: 'Personal', color: 'violet', due: 'Today', priority: 'Medium', done: false }, ...value.tasks] }))
+    setShowAdd(false); setNotice('Task added to your workspace')
+  }
+
+  return <div className="app-shell">
+    <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
+      <a className="brand" href="/" onClick={event => event.preventDefault()}><span className="brand-mark"><Code2 size={21} strokeWidth={2.5} /></span><span>devtrack<span className="brand-dot">.</span></span></a>
+      <button className="workspace-switch"><span className="workspace-avatar">S</span><span className="workspace-copy"><strong>Studio workspace</strong><small>Free plan</small></span><ChevronDown size={15} /></button>
+      <div className="nav-caption">WORKSPACE</div>
+      <nav className="main-nav" aria-label="Main navigation">{navItems.map(({ to, label, icon: Icon, count }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{count && <span className="nav-count">{count}</span>}</NavLink>)}</nav>
+      <div className="nav-caption projects-caption">YOUR PROJECTS <button aria-label="Add project" onClick={() => setNotice('Project creation is coming next')}><Plus size={15} /></button></div>
+      <div className="project-nav">{workspace.projects.map(project => <button key={project.name} className="project-nav-item" onClick={() => { setPage('Projects'); window.history.pushState({}, '', '/projects') }}><span className={`project-dot ${project.color}`} />{project.name}</button>)}</div>
+      <div className="sidebar-spacer" />
+      <div className="upgrade-card"><div className="upgrade-icon"><Sparkles size={17} /></div><strong>Make space for big ideas</strong><p>Unlock unlimited projects and build your best work.</p><button onClick={() => setNotice('You’re on the Free plan')}>Explore Pro <ArrowRight size={14} /></button><span className="upgrade-orb orb-one" /><span className="upgrade-orb orb-two" /></div>
+      <NavLink className={({ isActive }) => `nav-link settings-link ${isActive ? 'active' : ''}`} to="/settings"><Settings size={18} /><span>Settings</span></NavLink>
+      <div className="profile-row"><div className="profile-avatar">AM</div><div className="profile-copy"><strong>Alex Morgan</strong><small>Product designer</small></div><button className="icon-button" aria-label="Profile menu" onClick={() => setNotice('Profile settings are ready to customize')}><MoreHorizontal size={19} /></button></div>
+    </aside>
+    {menuOpen && <button className="mobile-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
+    <main className="main-area">
+      <header className="topbar"><div className="mobile-brand"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><span className="brand-mark"><Code2 size={19} /></span><strong>devtrack<span className="brand-dot">.</span></strong></div><div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{page}</strong></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" /><kbd><Command size={11} /> K</kbd></label><button className="icon-button theme-toggle" aria-label={`Switch to ${workspace.theme === 'light' ? 'dark' : 'light'} mode`} onClick={() => setWorkspace(value => ({ ...value, theme: value.theme === 'light' ? 'dark' : 'light' }))}>{workspace.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice('You’re all caught up')}><Bell size={18} /><i /></button><div className="top-avatar">AM</div></div></header>
+      <div className="page-content"><Routes>
+        <Route path="/" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} toggleTask={toggleTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
+        <Route path="/tasks" element={<TasksPage tasks={visibleTasks} toggleTask={toggleTask} setShowAdd={setShowAdd} />} />
+        <Route path="/projects" element={<ProjectsPage projects={workspace.projects} />} />
+        <Route path="/calendar" element={<CalendarPage tasks={workspace.tasks} />} />
+        <Route path="/settings" element={<SettingsPage workspace={workspace} setWorkspace={setWorkspace} />} />
+        <Route path="*" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} toggleTask={toggleTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
+      </Routes></div>
+    </main>
+    {showAdd && <AddTaskDialog onClose={() => setShowAdd(false)} onAdd={addTask} />}
+    {notice && <div className="toast" role="status"><CheckCircle2 size={17} />{notice}</div>}
+  </div>
+}
+
+function Overview({ workspace, visibleTasks, doneCount, toggleTask, setShowAdd, timer }) {
+  const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
+  return <>
+    <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR PERSONAL WORKSPACE</div><h1>Good morning, Alex <span className="wave">✳</span></h1><p className="page-subtitle">{today}. Here’s your focus for today.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> New task</button></div>
+    <section className="stats-grid" aria-label="Productivity statistics">
+      <StatCard label="Tasks completed" value={`${doneCount + 24}`} delta="18%" note="vs. last week" icon={CheckCircle2} color="lavender" trend="up" />
+      <StatCard label="Focus time" value="32.5h" delta="2.4h" note="vs. last week" icon={Clock3} color="peach" trend="up" />
+      <StatCard label="Active projects" value={workspace.projects.length} delta="On track" note="across your workspace" icon={FolderKanban} color="mint" trend="flat" />
+      <StatCard label="Day streak" value={`${workspace.streak} days`} delta="Personal best: 18" note="Keep the momentum" icon={Flame} color="lemon" trend="fire" />
+    </section>
+    <section className="dashboard-grid">
+      <div className="card activity-card"><div className="card-heading"><div><div className="section-overline">YOUR MOMENTUM</div><h2>Activity overview</h2></div><button className="select-button">This week <ChevronDown size={14} /></button></div><div className="chart-legend"><span><i className="legend-dot tasks-legend" />Tasks completed</span><span><i className="legend-dot focus-legend" />Focus hours</span></div><ActivityChart /></div>
+      <div className="card focus-card"><div className="focus-topline"><div><div className="section-overline">MAKE IT COUNT</div><h2>Focus session</h2></div><button className="icon-button subtle" aria-label="Focus timer settings"><MoreHorizontal size={19} /></button></div><div className="timer-ring-wrap"><div className="timer-ring"><svg viewBox="0 0 180 180" aria-hidden="true"><circle className="timer-track" cx="90" cy="90" r="78" /><circle className="timer-progress" cx="90" cy="90" r="78" style={{ strokeDashoffset: 490 - (490 * (1500 - timer.seconds) / 1500) }} /></svg><div className="timer-value"><strong>{String(Math.floor(timer.seconds / 60)).padStart(2, '0')}:{String(timer.seconds % 60).padStart(2, '0')}</strong><span>FOCUS TIME</span></div></div></div><button className="focus-button" onClick={() => timer.setTimerOn(!timer.timerOn)}>{timer.timerOn ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}{timer.timerOn ? 'Pause session' : 'Start focusing'}</button><div className="focus-footer"><span><span className="tiny-dot" />25 min focus</span><button onClick={() => { timer.setSeconds(1500); timer.setTimerOn(false) }}>Reset <ArrowRight size={13} /></button></div></div>
+    </section>
+    <section className="bottom-grid"><div className="card tasks-card"><div className="card-heading task-heading"><div><div className="section-overline">YOUR DAY, YOUR PACE</div><h2>Today’s tasks <span className="task-total">{visibleTasks.filter(task => task.due === 'Today').length}</span></h2></div><button className="text-button" onClick={() => { window.history.pushState({}, '', '/tasks'); window.dispatchEvent(new PopStateEvent('popstate')) }}>View all <ArrowRight size={14} /></button></div><div className="task-list">{visibleTasks.filter(task => task.due === 'Today').slice(0, 4).map(task => <TaskRow key={task.id} task={task} onToggle={toggleTask} />)}{visibleTasks.filter(task => task.due === 'Today').length === 0 && <div className="empty-row">Nothing due today. Enjoy the breathing room ✨</div>}</div></div>
+      <div className="card projects-card"><div className="card-heading project-heading"><div><div className="section-overline">THE BIG PICTURE</div><h2>Projects</h2></div><button className="icon-button subtle" aria-label="More project options"><MoreHorizontal size={19} /></button></div><div className="project-list">{workspace.projects.slice(0, 3).map(project => <ProjectRow key={project.name} project={project} />)}</div><button className="all-projects-button" onClick={() => { window.history.pushState({}, '', '/projects'); window.dispatchEvent(new PopStateEvent('popstate')) }}>See all projects <ArrowRight size={14} /></button></div></section>
+    <div className="bottom-note"><span><Zap size={14} fill="currentColor" /> You’re building something great.</span><span>Small steps, meaningful progress.</span></div>
+  </>
+}
+
+function StatCard({ label, value, delta, note, icon: Icon, color, trend }) { return <article className="stat-card"><div className="stat-top"><span className={`stat-icon ${color}`}><Icon size={18} strokeWidth={1.9} /></span><button className="icon-button stat-more" aria-label={`${label} details`}><MoreHorizontal size={18} /></button></div><div className="stat-value">{value}</div><div className="stat-label">{label}</div><div className="stat-change">{trend === 'up' ? <span className="change-positive"><ArrowUpRight size={13} />{delta}</span> : trend === 'fire' ? <span className="streak-change"><Flame size={13} fill="currentColor" />{delta}</span> : <span className="change-neutral"><span />{delta}</span>}<span>{note}</span></div></article> }
+
+function ActivityChart() {
+  const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+  const tasks = [43, 68, 51, 83, 61, 38, 55]
+  const focus = [25, 44, 34, 58, 46, 20, 34]
+  return <div className="chart-wrap"><div className="chart-y-labels"><span>12</span><span>9</span><span>6</span><span>3</span><span>0</span></div><div className="chart-main"><div className="chart-gridlines"><span /><span /><span /><span /><span /></div><div className="bar-chart">{days.map((day, index) => <div className={`chart-day ${day === 'THU' ? 'current-day' : ''}`} key={day}><div className="bar-pair"><div className="bar tasks-bar" style={{ height: `${tasks[index]}%` }} /><div className="bar focus-bar" style={{ height: `${focus[index]}%` }} /></div><span className="day-label">{day}</span></div>)}</div><div className="chart-tooltip"><span className="tooltip-dot" />9 tasks completed <strong>+24%</strong></div></div></div>
+}
+
+function TaskRow({ task, onToggle }) { return <div className={`task-row ${task.done ? 'task-done' : ''}`}><button className="task-check" onClick={() => onToggle(task.id)} aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}>{task.done ? <Check size={14} /> : <span />}</button><div className="task-info"><strong>{task.title}</strong><span><i className={`project-dot ${task.color}`} />{task.project}</span></div><span className={`priority-pill ${task.priority.toLowerCase()}`}>{task.priority}</span><span className="task-due"><span />{task.due}</span><button className="icon-button task-more" aria-label={`More options for ${task.title}`}><MoreHorizontal size={18} /></button></div> }
+function ProjectRow({ project }) { return <div className="project-row"><div className={`project-avatar ${project.color}`}>{project.initials}</div><div className="project-info"><div className="project-name">{project.name}</div><div className="project-meta"><span>{project.tag}</span><span>{project.tasks} tasks</span></div><div className="progress-track"><span className={project.color} style={{ width: `${project.progress}%` }} /></div></div><span className="progress-percent">{project.progress}%</span></div> }
+
+function TasksPage({ tasks, toggleTask, setShowAdd }) { const [filter, setFilter] = useState('All tasks'); return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> KEEP THE MOMENTUM</div><h1>My tasks</h1><p className="page-subtitle">A clear list makes room for clear thinking.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> New task</button></div><div className="card full-page-card"><div className="list-toolbar"><div className="filter-tabs">{['All tasks', 'Today', 'Upcoming', 'Completed'].map(label => <button key={label} className={filter === label ? 'selected' : ''} onClick={() => setFilter(label)}>{label}</button>)}</div><button className="select-button"><SlidersHorizontal size={14} /> Filter <ChevronDown size={13} /></button></div><div className="task-list">{tasks.filter(task => filter === 'All tasks' || (filter === 'Today' ? task.due === 'Today' : filter === 'Upcoming' ? task.due !== 'Today' && !task.done : task.done)).map(task => <TaskRow key={task.id} task={task} onToggle={toggleTask} />)}{tasks.length === 0 && <div className="empty-row">No tasks match your search.</div>}</div></div></> }
+function ProjectsPage({ projects }) { return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> THE BIG PICTURE</div><h1>Your projects</h1><p className="page-subtitle">Great things take shape one project at a time.</p></div><button className="primary-button"><Plus size={17} /> New project</button></div><div className="project-page-grid">{projects.map(project => <article className="card project-detail-card" key={project.name}><div className="project-detail-top"><div className={`project-avatar large ${project.color}`}>{project.initials}</div><button className="icon-button subtle"><MoreHorizontal size={19} /></button></div><span className={`project-tag ${project.color}`}>{project.tag}</span><h2>{project.name}</h2><p>A thoughtful space to plan, create, and ship your best work.</p><div className="project-detail-progress"><div><span>Project progress</span><strong>{project.progress}%</strong></div><div className="progress-track"><span className={project.color} style={{ width: `${project.progress}%` }} /></div></div><div className="project-detail-footer"><span><CheckCircle2 size={15} />{project.tasks} tasks</span><span>Updated today</span></div></article>)}</div></> }
+function CalendarPage({ tasks }) { const [month, setMonth] = useState(new Date()); const year = month.getFullYear(), monthIndex = month.getMonth(); const first = new Date(year, monthIndex, 1).getDay(); const days = new Date(year, monthIndex + 1, 0).getDate(); const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> STAY AHEAD OF THE DAY</div><h1>Your calendar</h1><p className="page-subtitle">A little planning makes space for a lot of doing.</p></div><button className="primary-button"><Plus size={17} /> Add deadline</button></div><div className="card calendar-card"><div className="calendar-head"><div><div className="section-overline">YOUR SCHEDULE</div><h2>{month.toLocaleDateString('en', { month: 'long', year: 'numeric' })}</h2></div><div className="calendar-controls"><button className="icon-button subtle" onClick={() => setMonth(new Date(year, monthIndex - 1, 1))} aria-label="Previous month"><ArrowDown className="rotate-left" size={16} /></button><button className="select-button" onClick={() => setMonth(new Date())}>Today</button><button className="icon-button subtle" onClick={() => setMonth(new Date(year, monthIndex + 1, 1))} aria-label="Next month"><ArrowRight size={16} /></button></div></div><div className="calendar-grid">{labels.map(day => <div className="calendar-weekday" key={day}>{day}</div>)}{Array.from({ length: first }, (_, index) => <div key={`blank-${index}`} className="calendar-cell blank" />)}{Array.from({ length: days }, (_, index) => { const day = index + 1; const hasTask = tasks.some(task => task.due === 'Today' && day === new Date().getDate()); return <div key={day} className={`calendar-cell ${day === new Date().getDate() && year === new Date().getFullYear() && monthIndex === new Date().getMonth() ? 'today' : ''}`}><span>{day}</span>{hasTask && <i className="calendar-event">{tasks.find(task => task.due === 'Today')?.title}</i>}</div>})}</div></div></> }
+function SettingsPage({ workspace, setWorkspace }) { return <><div className="welcome-row page-title-row"><div><div className="eyebrow"><span className="live-dot" /> MAKE IT YOURS</div><h1>Settings</h1><p className="page-subtitle">A workspace that works the way you do.</p></div></div><div className="settings-grid"><div className="card settings-card"><div className="section-overline">APPEARANCE</div><h2>Make it feel like home</h2><p>Pick the look that feels right for your workspace.</p><div className="theme-options"><button className={`theme-option ${workspace.theme === 'light' ? 'chosen' : ''}`} onClick={() => setWorkspace(value => ({ ...value, theme: 'light' }))}><Sun size={19} /><span>Light</span>{workspace.theme === 'light' && <CheckCircle2 size={16} />}</button><button className={`theme-option ${workspace.theme === 'dark' ? 'chosen' : ''}`} onClick={() => setWorkspace(value => ({ ...value, theme: 'dark' }))}><Moon size={19} /><span>Dark</span>{workspace.theme === 'dark' && <CheckCircle2 size={16} />}</button></div></div><div className="card settings-card"><div className="section-overline">YOUR PROFILE</div><h2>Alex Morgan</h2><p>Product designer · Studio workspace</p><div className="settings-profile"><div className="profile-avatar big-avatar">AM</div><div><strong>Personal productivity</strong><span>Member since October 2024</span></div></div></div></div></> }
+function AddTaskDialog({ onClose, onAdd }) { const [title, setTitle] = useState(''); useEffect(() => { const close = event => event.key === 'Escape' && onClose(); window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [onClose]); return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><form className="add-task-modal" onSubmit={event => { event.preventDefault(); onAdd(title) }}><div className="modal-top"><span className="stat-icon lavender"><ListTodo size={18} /></span><button type="button" className="icon-button subtle" onClick={onClose} aria-label="Close"><X size={19} /></button></div><div className="section-overline">A SMALL STEP FORWARD</div><h2>Create a task</h2><p>What would you like to make progress on?</p><label className="task-input-label" htmlFor="new-task">Task name</label><input id="new-task" autoFocus value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Polish the landing page" maxLength={120} /><div className="modal-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button"><Plus size={16} /> Add task</button></div></form></div> }
+
+export default App
