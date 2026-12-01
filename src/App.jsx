@@ -45,10 +45,12 @@ function App() {
   const [editingTask, setEditingTask] = useState(null)
   const [projectDialog, setProjectDialog] = useState(undefined)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [seconds, setSeconds] = useState(workspace.focusMinutes * 60)
   const [timerOn, setTimerOn] = useState(false)
   const [notice, setNotice] = useState('')
   const location = useLocation()
+  const searchInput = useRef(null)
 
   useEffect(() => { localStorage.setItem(key, JSON.stringify(workspace)) }, [workspace])
   useEffect(() => { document.documentElement.dataset.theme = workspace.theme }, [workspace.theme])
@@ -66,6 +68,20 @@ function App() {
     setWorkspace(current => ({ ...current, focusSessions: [...current.focusSessions, { id: Date.now(), date: dateOffset(0), minutes: current.focusMinutes }] }))
   }, [timerOn, seconds, workspace.focusMinutes])
   useEffect(() => { if (!notice) return undefined; const timeout = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(timeout) }, [notice])
+  useEffect(() => {
+    const handleShortcut = event => {
+      const target = event.target
+      const editing = target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      if (event.key === 'Escape') { setShortcutsOpen(false); setMenuOpen(false); return }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); searchInput.current?.focus(); return }
+      if (shortcutsOpen || showAdd || projectDialog !== undefined) return
+      if (editing || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key.toLowerCase() === 'n') { event.preventDefault(); setShowAdd(true) }
+      if (event.key === '?') { event.preventDefault(); setShortcutsOpen(true) }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [projectDialog, shortcutsOpen, showAdd])
 
   const visibleTasks = useMemo(() => workspace.tasks.filter(task => `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')}`.toLowerCase().includes(query.toLowerCase())), [workspace.tasks, query])
   const doneCount = workspace.tasks.filter(task => task.done).length
@@ -130,7 +146,7 @@ function App() {
     </aside>
     {menuOpen && <button className="mobile-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
     <main className="main-area">
-      <header className="topbar"><div className="mobile-brand"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><span className="brand-mark"><Code2 size={19} /></span><strong>devtrack<span className="brand-dot">.</span></strong></div><div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{page}</strong></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" /><kbd><Command size={11} /> K</kbd></label><button className="icon-button theme-toggle" aria-label={`Switch to ${workspace.theme === 'light' ? 'dark' : 'light'} mode`} onClick={() => setWorkspace(value => ({ ...value, theme: value.theme === 'light' ? 'dark' : 'light' }))}>{workspace.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up")}><Bell size={18} /><i /></button><div className="top-avatar">AM</div></div></header>
+      <header className="topbar"><div className="mobile-brand"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><span className="brand-mark"><Code2 size={19} /></span><strong>devtrack<span className="brand-dot">.</span></strong></div><div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{page}</strong></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input ref={searchInput} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" /><kbd><Command size={11} /> K</kbd></label><button className="icon-button theme-toggle" aria-label={`Switch to ${workspace.theme === 'light' ? 'dark' : 'light'} mode`} onClick={() => setWorkspace(value => ({ ...value, theme: value.theme === 'light' ? 'dark' : 'light' }))}>{workspace.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice("You're all caught up")}><Bell size={18} /><i /></button><div className="top-avatar">AM</div></div></header>
       <div className="page-content"><Routes>
         <Route path="/" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} focusMinutes={focusMinutes} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
         <Route path="/tasks" element={<TasksPage tasks={visibleTasks} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} />} />
@@ -143,6 +159,7 @@ function App() {
     </main>
     {showAdd && <AddTaskDialog task={editingTask} projects={workspace.projects} onClose={() => { setShowAdd(false); setEditingTask(null) }} onSave={saveTask} />}
     {projectDialog !== undefined && <ProjectDialog project={projectDialog} onClose={() => setProjectDialog(undefined)} onSave={saveProject} />}
+    {shortcutsOpen && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setShortcutsOpen(false)}><section className="add-task-modal shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title"><div className="modal-top"><div><div className="section-overline">QUICK ACTIONS</div><h2 id="shortcuts-title">Keyboard shortcuts</h2></div><button className="icon-button subtle" aria-label="Close keyboard shortcuts" onClick={() => setShortcutsOpen(false)}><X size={19} /></button></div><ul className="shortcut-list"><li><span>Search tasks</span><kbd>Ctrl / ⌘ + K</kbd></li><li><span>Create a task</span><kbd>N</kbd></li><li><span>Show this guide</span><kbd>?</kbd></li><li><span>Close dialog or menu</span><kbd>Esc</kbd></li></ul></section></div>}
     {notice && <div className="toast" role="status"><CheckCircle2 size={17} />{notice}</div>}
   </div>
 }
