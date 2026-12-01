@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -216,4 +216,26 @@ test('CSV export escapes fields and includes task archive metadata', () => {
   assert.match(csv, /"Fix, ""urgent"" issue"/)
   assert.match(csv, /"one, two"/)
   assert.match(csv, /"Yes"$/)
+})
+
+test('task archive and restore preserve task data and archive filters isolate results', () => {
+  const source = [{ id: 1, title: 'Open', done: false }, { id: 2, title: 'Old', done: true, completedAt: '2026-11-30' }]
+  const archived = archiveTask(source, 1, '2026-12-01')
+  assert.equal(filterTasks(archived, {}, referenceDate).length, 1)
+  assert.equal(filterTasks(archived, { archived: true }, referenceDate)[0].id, 1)
+  assert.equal(restoreTask(archived, 1)[0].archivedAt, '')
+  assert.equal(filterTasks(source, { status: 'Recently completed' }, referenceDate)[0].id, 2)
+})
+
+test('task and project duplication creates independent clean copies', () => {
+  const source = [{ id: 1, title: 'Build', done: true, status: 'Done', completedAt: '2026-12-01', subtasks: [{ id: 's1', text: 'Test', done: true }], comments: [{ text: 'Keep original' }] }]
+  const copy = duplicateTask(source, 1, () => 2)[0]
+  assert.equal(copy.id, 2)
+  assert.equal(copy.title, 'Build (copy)')
+  assert.equal(copy.done, false)
+  assert.equal(copy.subtasks[0].done, false)
+  assert.deepEqual(copy.comments, [])
+  const projects = [{ name: 'Studio', tag: 'DESIGN', tasks: '4 / 5' }]
+  assert.equal(duplicateProject(projects, 'Studio', 'Studio Copy')[1].tasks, '0 / 0')
+  assert.equal(duplicateProject(projects, 'Studio', 'studio').length, 1)
 })

@@ -51,6 +51,27 @@ export function canCompleteTask(task, tasks) {
   return (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
 }
 
+export function archiveTask(tasks, taskId, date = dateOffset(0)) {
+  return tasks.map(task => task.id === taskId ? { ...task, archivedAt: date } : task)
+}
+
+export function restoreTask(tasks, taskId) {
+  return tasks.map(task => task.id === taskId ? { ...task, archivedAt: '' } : task)
+}
+
+export function duplicateTask(tasks, taskId, idFactory = Date.now) {
+  const task = tasks.find(item => item.id === taskId)
+  if (!task) return tasks
+  return [{ ...task, id: idFactory(), title: `${task.title} (copy)`, done: false, status: 'Todo', completedAt: undefined, archivedAt: '', repeatGroupId: undefined, dependencies: [], subtasks: normalizeSubtasks(task.subtasks).map(item => ({ ...item, id: `${item.id}-copy`, done: false })), comments: [], attachments: [] }, ...tasks]
+}
+
+export function duplicateProject(projects, projectName, name) {
+  const source = projects.find(project => project.name === projectName)
+  const cleanName = String(name || '').trim()
+  if (!source || !cleanName || projects.some(project => project.name.toLowerCase() === cleanName.toLowerCase())) return projects
+  return [...projects, { ...source, name: cleanName, initials: cleanName.slice(0, 2).toUpperCase(), progress: 0, tasks: '0 / 0', archivedAt: '' }]
+}
+
 export function monthlyComparison(tasks, focusSessions, base = new Date()) {
   const monthStart = new Date(base.getFullYear(), base.getMonth(), 1)
   const previousStart = new Date(base.getFullYear(), base.getMonth() - 1, 1)
@@ -60,7 +81,8 @@ export function monthlyComparison(tasks, focusSessions, base = new Date()) {
       ? sum + ((date >= monthStart) ? (valueKey ? Number(item[valueKey]) || 0 : 1) : 0) : sum
   }, 0)
   const previousTasks = tasks.filter(task => task.completedAt && new Date(`${task.completedAt}T12:00:00`) >= previousStart && new Date(`${task.completedAt}T12:00:00`) < monthStart).length
-  const currentTasks = tasks.filter(task => task.completedAt && new Date(`${task.completedAt}T12:00:00`) >= monthStart).length
+  const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1)
+  const currentTasks = tasks.filter(task => task.completedAt && new Date(`${task.completedAt}T12:00:00`) >= monthStart && new Date(`${task.completedAt}T12:00:00`) < nextMonthStart).length
   const previousFocus = focusSessions.filter(session => { const date = new Date(`${session.date}T12:00:00`); return date >= previousStart && date < monthStart }).reduce((sum, session) => sum + (Number(session.minutes) || 0), 0)
   const currentFocus = sumFor(focusSessions, 'date', 'minutes')
   return { current: { tasks: currentTasks, focusMinutes: currentFocus }, previous: { tasks: previousTasks, focusMinutes: previousFocus } }
@@ -78,7 +100,7 @@ export function restoreWorkspaceData(data) {
   if (data.projects.some(project => !project || typeof project.name !== 'string' || !project.name.trim())) throw new Error('Backup contains an invalid project')
   return {
     tasks: normalizeTasks(data.tasks),
-    projects: data.projects,
+    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' ? project.archivedAt : '' })),
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: [15, 25, 45, 60].includes(data.focusMinutes) ? data.focusMinutes : 25,
     theme: data.theme === 'dark' ? 'dark' : 'light',
@@ -184,19 +206,24 @@ export function activityReport(tasks, focusSessions, days = 7, base = new Date()
   return { series, totalCompleted: series.reduce((total, day) => total + day.completeCount, 0), totalFocus: series.reduce((total, day) => total + day.focusMinutes, 0) }
 }
 
-export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', sort = 'manual' } = {}, base = new Date()) {
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
   const filtered = tasks.filter(task => {
-    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')}`.toLowerCase().includes(search)
+    if (Boolean(task.archivedAt) !== archived) return false
+    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')} ${task.notes || ''} ${(task.links || []).join(' ')} ${(task.comments || []).map(item => item.text).join(' ')}`.toLowerCase().includes(search)
     const matchesPriority = priority === 'All priorities' || task.priority === priority
+    const matchesCategory = category === 'All categories' || task.category === category
+    const matchesTag = tag === 'All tags' || (task.tags || []).includes(tag)
+    const matchesProject = project === 'All projects' || task.project === project
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
       || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
       || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
       || (status === 'Completed' && task.done)
-    return matchesSearch && matchesPriority && matchesStatus
+      || (status === 'Recently completed' && task.done && task.completedAt >= dateOffset(-6, base) && task.completedAt <= today)
+    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesStatus
   })
 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))
