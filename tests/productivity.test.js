@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, calculateStreak, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, toggleTaskCompletion } from '../src/lib/productivity.js'
+import { activityReport, calculateStreak, dailyGoalProgress, dateOffset, dueDateLabel, filterTasks, moveTaskStatus, nextRecurringDate, normalizeTaskTags, normalizeTasks, restoreWorkspaceData, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -133,11 +133,20 @@ test('activity reports aggregate the selected weekly and monthly windows', () =>
 })
 
 test('workspace backup restore validates core data and normalizes preferences', () => {
-  const restored = restoreWorkspaceData({ tasks: [{ id: 20, title: 'Saved task' }], projects: [{ name: 'Saved project' }], focusSessions: [{ minutes: 25, date: '2026-12-01' }, { minutes: -1, date: '2026-12-01' }], focusMinutes: 45, theme: 'dark' })
+  const restored = restoreWorkspaceData({ tasks: [{ id: 20, title: 'Saved task' }], projects: [{ name: 'Saved project' }], focusSessions: [{ minutes: 25, date: '2026-12-01' }, { minutes: -1, date: '2026-12-01' }], focusMinutes: 45, goals: { tasks: 5, focusMinutes: 90 }, theme: 'dark' })
   assert.equal(restored.tasks[0].category, 'General')
   assert.equal(restored.focusSessions.length, 1)
   assert.equal(restored.focusMinutes, 45)
   assert.equal(restored.theme, 'dark')
+  assert.equal(restored.goals.tasks, 5)
   assert.throws(() => restoreWorkspaceData({ tasks: [] }))
   assert.throws(() => restoreWorkspaceData({ tasks: [{ title: '  ' }], projects: [] }))
+})
+
+test('daily goals count only completions and focus sessions from today', () => {
+  const goals = dailyGoalProgress([{ completedAt: '2026-12-01' }, { completedAt: '2026-11-30' }], [{ date: '2026-12-01', minutes: 30 }, { date: '2026-11-30', minutes: 20 }], { tasks: 4, focusMinutes: 90 }, referenceDate)
+  assert.equal(goals.completedTasks, 1)
+  assert.equal(goals.focusMinutes, 30)
+  assert.equal(goals.taskGoal, 4)
+  assert.equal(goals.focusGoal, 90)
 })

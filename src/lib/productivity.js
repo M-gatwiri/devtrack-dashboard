@@ -28,6 +28,22 @@ export function restoreWorkspaceData(data) {
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: [15, 25, 45, 60].includes(data.focusMinutes) ? data.focusMinutes : 25,
     theme: data.theme === 'dark' ? 'dark' : 'light',
+    goals: { tasks: clampGoal(data.goals?.tasks, 3, 1, 20), focusMinutes: clampGoal(data.goals?.focusMinutes, 60, 15, 480) },
+  }
+}
+
+function clampGoal(value, fallback, min, max) {
+  const number = Number(value)
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback
+}
+
+export function dailyGoalProgress(tasks, focusSessions, goals = { tasks: 3, focusMinutes: 60 }, base = new Date()) {
+  const today = dateOffset(0, base)
+  return {
+    completedTasks: tasks.filter(task => task.completedAt === today).length,
+    focusMinutes: focusSessions.filter(session => session.date === today).reduce((total, session) => total + session.minutes, 0),
+    taskGoal: clampGoal(goals.tasks, 3, 1, 20),
+    focusGoal: clampGoal(goals.focusMinutes, 60, 15, 480),
   }
 }
 
