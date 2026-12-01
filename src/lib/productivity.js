@@ -24,3 +24,23 @@ export function calculateStreak(tasks, base = new Date()) {
   while (completedDays.has(dateOffset(-offset, base))) { streak += 1; offset += 1 }
   return streak
 }
+
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', sort = 'manual' } = {}, base = new Date()) {
+  const search = query.trim().toLowerCase()
+  const today = dateOffset(0, base)
+  const priorityRank = { High: 0, Medium: 1, Low: 2 }
+  const filtered = tasks.filter(task => {
+    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${(task.tags || []).join(' ')}`.toLowerCase().includes(search)
+    const matchesPriority = priority === 'All priorities' || task.priority === priority
+    const matchesStatus = status === 'All tasks'
+      || (status === 'Today' && task.dueDate === today && !task.done)
+      || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
+      || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
+      || (status === 'Completed' && task.done)
+    return matchesSearch && matchesPriority && matchesStatus
+  })
+
+  if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))
+  if (sort === 'dueDate') return filtered.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'))
+  return filtered
+}

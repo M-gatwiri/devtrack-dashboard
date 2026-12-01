@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateStreak, dateOffset, dueDateLabel, normalizeTasks } from '../src/lib/productivity.js'
+import { calculateStreak, dateOffset, dueDateLabel, filterTasks, normalizeTasks } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -37,4 +37,26 @@ test('streak counts consecutive completed days and allows activity through yeste
   ], referenceDate), 3)
   assert.equal(calculateStreak([{ completedAt: '2026-11-30' }, { completedAt: '2026-11-29' }], referenceDate), 2)
   assert.equal(calculateStreak([], referenceDate), 0)
+})
+
+test('task filters combine status and priority without changing the source list', () => {
+  const tasks = [
+    { id: 1, title: 'Ship release', dueDate: '2026-12-01', priority: 'High', done: false },
+    { id: 2, title: 'Review tests', dueDate: '2026-12-04', priority: 'Medium', done: false },
+    { id: 3, title: 'Fix overdue issue', dueDate: '2026-11-30', priority: 'High', done: false },
+    { id: 4, title: 'Write notes', dueDate: '', priority: 'Low', done: true },
+  ]
+  const filtered = filterTasks(tasks, { status: 'Overdue', priority: 'High' }, referenceDate)
+  assert.deepEqual(filtered.map(task => task.id), [3])
+  assert.equal(tasks.length, 4)
+})
+
+test('task sorting supports priority and due date with unscheduled work last', () => {
+  const tasks = [
+    { id: 1, dueDate: '', priority: 'Low' },
+    { id: 2, dueDate: '2026-12-04', priority: 'Medium' },
+    { id: 3, dueDate: '2026-12-02', priority: 'High' },
+  ]
+  assert.deepEqual(filterTasks(tasks, { sort: 'priority' }, referenceDate).map(task => task.id), [3, 2, 1])
+  assert.deepEqual(filterTasks(tasks, { sort: 'dueDate' }, referenceDate).map(task => task.id), [3, 2, 1])
 })
