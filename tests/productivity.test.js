@@ -152,3 +152,33 @@ test('daily goals count only completions and focus sessions from today', () => {
   assert.equal(goals.taskGoal, 4)
   assert.equal(goals.focusGoal, 90)
 })
+
+test('daily and weekly recurrence crosses year boundaries', () => {
+  assert.equal(nextRecurringDate('2026-12-31', 'Daily', referenceDate), '2027-01-01')
+  assert.equal(nextRecurringDate('2026-12-31', 'Weekly', referenceDate), '2027-01-07')
+  assert.equal(nextRecurringDate('2026-12-31', 'Never', referenceDate), '2026-12-31')
+})
+
+test('activity reports omit dates outside the selected range', () => {
+  const report = activityReport(
+    [{ completedAt: '2026-11-24' }, { completedAt: '2026-11-25' }, { completedAt: '2026-12-02' }],
+    [{ date: '2026-11-24', minutes: 90 }, { date: '2026-12-01', minutes: 20 }, { date: '2026-12-02', minutes: 40 }],
+    7,
+    referenceDate,
+  )
+  assert.equal(report.totalCompleted, 1)
+  assert.equal(report.totalFocus, 20)
+})
+
+test('daily goal limits protect dashboard progress from invalid settings', () => {
+  const goals = dailyGoalProgress([], [], { tasks: 0, focusMinutes: 900 }, referenceDate)
+  assert.equal(goals.taskGoal, 1)
+  assert.equal(goals.focusGoal, 480)
+})
+
+test('workspace restore keeps empty workspaces valid and rejects malformed projects', () => {
+  const empty = restoreWorkspaceData({ tasks: [], projects: [] })
+  assert.equal(empty.tasks.length, 0)
+  assert.equal(empty.projects.length, 0)
+  assert.throws(() => restoreWorkspaceData({ tasks: [], projects: [{ name: ' ' }] }))
+})
