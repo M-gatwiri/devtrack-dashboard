@@ -13,13 +13,43 @@ export function dueDateLabel(value, base = new Date()) {
 export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
     const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
-    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags) }
+    return { ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never' }
   })
 }
 
 export function normalizeTaskTags(value) {
   const tags = Array.isArray(value) ? value : String(value || '').split(',')
   return [...new Set(tags.map(tag => String(tag).trim().replace(/^#/, '').slice(0, 24)).filter(Boolean))].slice(0, 6)
+}
+
+export function nextRecurringDate(value, recurrence, base = new Date()) {
+  if (!['Daily', 'Weekly', 'Monthly'].includes(recurrence)) return value || ''
+  const date = new Date(`${value || dateOffset(0, base)}T12:00:00`)
+  const day = date.getDate()
+  if (recurrence === 'Daily') date.setDate(day + 1)
+  if (recurrence === 'Weekly') date.setDate(day + 7)
+  if (recurrence === 'Monthly') {
+    date.setDate(1)
+    date.setMonth(date.getMonth() + 1)
+    date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()))
+  }
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFactory = Date.now } = {}) {
+  const selected = tasks.find(task => task.id === taskId)
+  if (!selected) return tasks
+  if (selected.done) {
+    const group = selected.repeatGroupId
+    return tasks.filter(task => !(group && task.id !== taskId && task.repeatGroupId === group && !task.done))
+      .map(task => task.id === taskId ? { ...task, done: false, completedAt: undefined } : task)
+  }
+  const group = selected.repeatGroupId || selected.id
+  const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, done: true, completedAt: dateOffset(0, base) }
+  if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
+  const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base)
+  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), done: false, completedAt: undefined }
+  return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }
 
 export function calculateStreak(tasks, base = new Date()) {

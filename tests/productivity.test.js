@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateStreak, dateOffset, dueDateLabel, filterTasks, normalizeTaskTags, normalizeTasks } from '../src/lib/productivity.js'
+import { calculateStreak, dateOffset, dueDateLabel, filterTasks, nextRecurringDate, normalizeTaskTags, normalizeTasks, toggleTaskCompletion } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -66,4 +66,35 @@ test('task tags are trimmed, de-duplicated, and limited to six safe labels', () 
   assert.equal(normalizeTaskTags(['x'.repeat(30)])[0].length, 24)
   assert.equal(normalizeTaskTags(['one', 'two', 'three', 'four', 'five', 'six', 'seven']).length, 6)
   assert.deepEqual(normalizeTasks([{ id: 4 }], referenceDate)[0].tags, [])
+})
+
+test('recurring deadlines roll forward and clamp monthly dates to month end', () => {
+  assert.equal(nextRecurringDate('2026-12-01', 'Daily', referenceDate), '2026-12-02')
+  assert.equal(nextRecurringDate('2026-12-01', 'Weekly', referenceDate), '2026-12-08')
+  assert.equal(nextRecurringDate('2026-01-31', 'Monthly', referenceDate), '2026-02-28')
+  assert.equal(nextRecurringDate('2024-01-31', 'Monthly', referenceDate), '2024-02-29')
+  assert.equal(nextRecurringDate('', 'Never', referenceDate), '')
+})
+
+test('completing a recurring task schedules one next occurrence and undo removes it', () => {
+  const source = [{ id: 7, title: 'Review inbox', dueDate: '2026-12-01', due: 'Today', recurrence: 'Daily', done: false, tags: ['work'] }]
+  const completed = toggleTaskCompletion(source, 7, { base: referenceDate, idFactory: () => 42 })
+  assert.equal(completed.length, 2)
+  assert.equal(completed[0].done, true)
+  assert.equal(completed[0].completedAt, '2026-12-01')
+  assert.equal(completed[1].dueDate, '2026-12-02')
+  assert.equal(completed[1].repeatGroupId, 7)
+  assert.equal(completed[1].tags[0], 'work')
+
+  const undone = toggleTaskCompletion(completed, 7, { base: referenceDate })
+  assert.equal(undone.length, 1)
+  assert.equal(undone[0].done, false)
+  assert.equal(undone[0].completedAt, undefined)
+})
+
+test('completing a one-off task does not create a follow-up', () => {
+  const tasks = [{ id: 8, title: 'Send update', recurrence: 'Never', done: false }]
+  const completed = toggleTaskCompletion(tasks, 8, { base: referenceDate })
+  assert.equal(completed.length, 1)
+  assert.equal(completed[0].done, true)
 })
