@@ -40,6 +40,14 @@ function dueDateLabel(value) {
   return new Date(`${value}T12:00:00`).toLocaleDateString('en', { month: 'short', day: '2-digit' })
 }
 
+function calculateStreak(tasks) {
+  const completedDays = new Set(tasks.filter(task => task.completedAt).map(task => task.completedAt))
+  let offset = completedDays.has(dateOffset(0)) ? 0 : 1
+  let streak = 0
+  while (completedDays.has(dateOffset(-offset))) { streak += 1; offset += 1 }
+  return streak
+}
+
 function readWorkspace() {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}')
@@ -47,8 +55,8 @@ function readWorkspace() {
       const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0) : task.due === 'Tomorrow' ? dateOffset(1) : task.due === 'No deadline' ? '' : dateOffset(4))
       return { ...task, dueDate, due: dueDateLabel(dueDate) }
     })
-    return { tasks, projects: saved.projects || initialProjects, theme: saved.theme || 'light', streak: saved.streak || 12 }
-  } catch { return { tasks: initialTasks, projects: initialProjects, theme: 'light', streak: 12 } }
+    return { tasks, projects: saved.projects || initialProjects, focusSessions: saved.focusSessions || [], theme: saved.theme || 'light' }
+  } catch { return { tasks: initialTasks, projects: initialProjects, focusSessions: [], theme: 'light' } }
 }
 
 function App() {
@@ -69,14 +77,21 @@ function App() {
   useEffect(() => { const match = navItems.find(item => item.to === location.pathname); setPage(match?.label || 'Settings') }, [location.pathname])
   useEffect(() => {
     if (!timerOn) return undefined
-    const interval = window.setInterval(() => setSeconds(value => value <= 1 ? 25 * 60 : value - 1), 1000)
+    const interval = window.setInterval(() => setSeconds(value => Math.max(0, value - 1)), 1000)
     return () => window.clearInterval(interval)
   }, [timerOn])
+  useEffect(() => {
+    if (!timerOn || seconds !== 0) return
+    setTimerOn(false)
+    setSeconds(25 * 60)
+    setWorkspace(current => ({ ...current, focusSessions: [...current.focusSessions, { id: Date.now(), date: dateOffset(0), minutes: 25 }] }))
+  }, [timerOn, seconds])
   useEffect(() => { if (!notice) return undefined; const timeout = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(timeout) }, [notice])
 
   const visibleTasks = useMemo(() => workspace.tasks.filter(task => `${task.title} ${task.project} ${task.priority}`.toLowerCase().includes(query.toLowerCase())), [workspace.tasks, query])
   const doneCount = workspace.tasks.filter(task => task.done).length
-  const toggleTask = id => setWorkspace(value => ({ ...value, tasks: value.tasks.map(task => task.id === id ? { ...task, done: !task.done } : task) }))
+  const focusMinutes = workspace.focusSessions.reduce((total, session) => total + session.minutes, 0)
+  const toggleTask = id => setWorkspace(value => ({ ...value, tasks: value.tasks.map(task => task.id === id ? { ...task, done: !task.done, completedAt: task.done ? undefined : dateOffset(0) } : task) }))
   const saveTask = fields => {
     const clean = fields.title.trim()
     if (!clean) { setNotice('Add a task name first'); return }
@@ -122,12 +137,12 @@ function App() {
     <main className="main-area">
       <header className="topbar"><div className="mobile-brand"><button className="icon-button menu-toggle" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button><span className="brand-mark"><Code2 size={19} /></span><strong>devtrack<span className="brand-dot">.</span></strong></div><div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{page}</strong></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" /><kbd><Command size={11} /> K</kbd></label><button className="icon-button theme-toggle" aria-label={`Switch to ${workspace.theme === 'light' ? 'dark' : 'light'} mode`} onClick={() => setWorkspace(value => ({ ...value, theme: value.theme === 'light' ? 'dark' : 'light' }))}>{workspace.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotice('You’re all caught up')}><Bell size={18} /><i /></button><div className="top-avatar">AM</div></div></header>
       <div className="page-content"><Routes>
-        <Route path="/" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
+        <Route path="/" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} focusMinutes={focusMinutes} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
         <Route path="/tasks" element={<TasksPage tasks={visibleTasks} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} />} />
         <Route path="/projects" element={<ProjectsPage projects={workspace.projects} onCreate={() => setProjectDialog(null)} onEdit={project => setProjectDialog(project)} onDelete={deleteProject} />} />
         <Route path="/calendar" element={<CalendarPage tasks={workspace.tasks} onAddDeadline={() => setShowAdd(true)} />} />
         <Route path="/settings" element={<SettingsPage workspace={workspace} setWorkspace={setWorkspace} />} />
-        <Route path="*" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
+        <Route path="*" element={<Overview workspace={workspace} visibleTasks={visibleTasks} doneCount={doneCount} focusMinutes={focusMinutes} toggleTask={toggleTask} onEditTask={openTaskEditor} onDeleteTask={deleteTask} setShowAdd={setShowAdd} timer={{ seconds, timerOn, setTimerOn, setSeconds }} />} />
       </Routes></div>
     </main>
     {showAdd && <AddTaskDialog task={editingTask} projects={workspace.projects} onClose={() => { setShowAdd(false); setEditingTask(null) }} onSave={saveTask} />}
@@ -136,18 +151,18 @@ function App() {
   </div>
 }
 
-function Overview({ workspace, visibleTasks, doneCount, toggleTask, onEditTask, onDeleteTask, setShowAdd, timer }) {
+function Overview({ workspace, visibleTasks, doneCount, focusMinutes, toggleTask, onEditTask, onDeleteTask, setShowAdd, timer }) {
   const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
   return <>
     <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> YOUR PERSONAL WORKSPACE</div><h1>Good morning, Alex <span className="wave">✳</span></h1><p className="page-subtitle">{today}. Here’s your focus for today.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> New task</button></div>
     <section className="stats-grid" aria-label="Productivity statistics">
-      <StatCard label="Tasks completed" value={`${doneCount + 24}`} delta="18%" note="vs. last week" icon={CheckCircle2} color="lavender" trend="up" />
-      <StatCard label="Focus time" value="32.5h" delta="2.4h" note="vs. last week" icon={Clock3} color="peach" trend="up" />
+      <StatCard label="Tasks completed" value={doneCount} delta="Tracked" note="in this workspace" icon={CheckCircle2} color="lavender" trend="up" />
+      <StatCard label="Focus time" value={`${(focusMinutes / 60).toFixed(1)}h`} delta={`${focusMinutes} min`} note="tracked by the timer" icon={Clock3} color="peach" trend="up" />
       <StatCard label="Active projects" value={workspace.projects.length} delta="On track" note="across your workspace" icon={FolderKanban} color="mint" trend="flat" />
-      <StatCard label="Day streak" value={`${workspace.streak} days`} delta="Personal best: 18" note="Keep the momentum" icon={Flame} color="lemon" trend="fire" />
+      <StatCard label="Day streak" value={`${calculateStreak(workspace.tasks)} days`} delta="Daily activity" note="based on task completions" icon={Flame} color="lemon" trend="fire" />
     </section>
     <section className="dashboard-grid">
-      <div className="card activity-card"><div className="card-heading"><div><div className="section-overline">YOUR MOMENTUM</div><h2>Activity overview</h2></div><button className="select-button">This week <ChevronDown size={14} /></button></div><div className="chart-legend"><span><i className="legend-dot tasks-legend" />Tasks completed</span><span><i className="legend-dot focus-legend" />Focus hours</span></div><ActivityChart /></div>
+      <div className="card activity-card"><div className="card-heading"><div><div className="section-overline">YOUR MOMENTUM</div><h2>Activity overview</h2></div><span className="select-button">Last 7 days <ChevronDown size={14} /></span></div><div className="chart-legend"><span><i className="legend-dot tasks-legend" />Tasks completed</span><span><i className="legend-dot focus-legend" />Focus minutes</span></div><ActivityChart tasks={workspace.tasks} focusSessions={workspace.focusSessions} /></div>
       <div className="card focus-card"><div className="focus-topline"><div><div className="section-overline">MAKE IT COUNT</div><h2>Focus session</h2></div><button className="icon-button subtle" aria-label="Focus timer settings"><MoreHorizontal size={19} /></button></div><div className="timer-ring-wrap"><div className="timer-ring"><svg viewBox="0 0 180 180" aria-hidden="true"><circle className="timer-track" cx="90" cy="90" r="78" /><circle className="timer-progress" cx="90" cy="90" r="78" style={{ strokeDashoffset: 490 - (490 * (1500 - timer.seconds) / 1500) }} /></svg><div className="timer-value"><strong>{String(Math.floor(timer.seconds / 60)).padStart(2, '0')}:{String(timer.seconds % 60).padStart(2, '0')}</strong><span>FOCUS TIME</span></div></div></div><button className="focus-button" onClick={() => timer.setTimerOn(!timer.timerOn)}>{timer.timerOn ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}{timer.timerOn ? 'Pause session' : 'Start focusing'}</button><div className="focus-footer"><span><span className="tiny-dot" />25 min focus</span><button onClick={() => { timer.setSeconds(1500); timer.setTimerOn(false) }}>Reset <ArrowRight size={13} /></button></div></div>
     </section>
     <section className="bottom-grid"><div className="card tasks-card"><div className="card-heading task-heading"><div><div className="section-overline">YOUR DAY, YOUR PACE</div><h2>Today’s tasks <span className="task-total">{visibleTasks.filter(task => task.dueDate === dateOffset(0)).length}</span></h2></div><button className="text-button" onClick={() => { window.history.pushState({}, '', '/tasks'); window.dispatchEvent(new PopStateEvent('popstate')) }}>View all <ArrowRight size={14} /></button></div><div className="task-list">{visibleTasks.filter(task => task.dueDate === dateOffset(0)).slice(0, 4).map(task => <TaskRow key={task.id} task={task} onToggle={toggleTask} onEdit={onEditTask} onDelete={onDeleteTask} />)}{visibleTasks.filter(task => task.dueDate === dateOffset(0)).length === 0 && <div className="empty-row">Nothing due today. Enjoy the breathing room ✨</div>}</div></div>
@@ -158,11 +173,16 @@ function Overview({ workspace, visibleTasks, doneCount, toggleTask, onEditTask, 
 
 function StatCard({ label, value, delta, note, icon: Icon, color, trend }) { return <article className="stat-card"><div className="stat-top"><span className={`stat-icon ${color}`}><Icon size={18} strokeWidth={1.9} /></span><button className="icon-button stat-more" aria-label={`${label} details`}><MoreHorizontal size={18} /></button></div><div className="stat-value">{value}</div><div className="stat-label">{label}</div><div className="stat-change">{trend === 'up' ? <span className="change-positive"><ArrowUpRight size={13} />{delta}</span> : trend === 'fire' ? <span className="streak-change"><Flame size={13} fill="currentColor" />{delta}</span> : <span className="change-neutral"><span />{delta}</span>}<span>{note}</span></div></article> }
 
-function ActivityChart() {
-  const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
-  const tasks = [43, 68, 51, 83, 61, 38, 55]
-  const focus = [25, 44, 34, 58, 46, 20, 34]
-  return <div className="chart-wrap"><div className="chart-y-labels"><span>12</span><span>9</span><span>6</span><span>3</span><span>0</span></div><div className="chart-main"><div className="chart-gridlines"><span /><span /><span /><span /><span /></div><div className="bar-chart">{days.map((day, index) => <div className={`chart-day ${day === 'THU' ? 'current-day' : ''}`} key={day}><div className="bar-pair"><div className="bar tasks-bar" style={{ height: `${tasks[index]}%` }} /><div className="bar focus-bar" style={{ height: `${focus[index]}%` }} /></div><span className="day-label">{day}</span></div>)}</div><div className="chart-tooltip"><span className="tooltip-dot" />9 tasks completed <strong>+24%</strong></div></div></div>
+function ActivityChart({ tasks, focusSessions }) {
+  const series = Array.from({ length: 7 }, (_, index) => {
+    const date = dateOffset(index - 6)
+    const completeCount = tasks.filter(task => task.completedAt === date).length
+    const focusMinutes = focusSessions.filter(session => session.date === date).reduce((total, session) => total + session.minutes, 0)
+    return { date, day: new Date(`${date}T12:00:00`).toLocaleDateString('en', { weekday: 'short' }).toUpperCase(), completeCount, focusMinutes }
+  })
+  const maxTasks = Math.max(1, ...series.map(day => day.completeCount))
+  const maxFocus = Math.max(25, ...series.map(day => day.focusMinutes))
+  return <div className="chart-wrap"><div className="chart-y-labels"><span>{maxTasks}</span><span>{Math.ceil(maxTasks * .75)}</span><span>{Math.ceil(maxTasks * .5)}</span><span>{Math.ceil(maxTasks * .25)}</span><span>0</span></div><div className="chart-main"><div className="chart-gridlines"><span /><span /><span /><span /><span /></div><div className="bar-chart">{series.map(item => <div className={`chart-day ${item.date === dateOffset(0) ? 'current-day' : ''}`} key={item.date}><div className="bar-pair"><div className="bar tasks-bar" title={`${item.completeCount} tasks`} style={{ height: `${Math.max(item.completeCount ? 5 : 0, item.completeCount / maxTasks * 100)}%` }} /><div className="bar focus-bar" title={`${item.focusMinutes} focus minutes`} style={{ height: `${Math.max(item.focusMinutes ? 5 : 0, item.focusMinutes / maxFocus * 100)}%` }} /></div><span className="day-label">{item.day}</span></div>)}</div></div></div>
 }
 
 function TaskRow({ task, onToggle, onEdit, onDelete }) { return <div className={`task-row ${task.done ? 'task-done' : ''}`}><button className="task-check" onClick={() => onToggle(task.id)} aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}>{task.done ? <Check size={14} /> : <span />}</button><div className="task-info"><strong>{task.title}</strong><span><i className={`project-dot ${task.color}`} />{task.project}</span></div><span className={`priority-pill ${task.priority.toLowerCase()}`}>{task.priority}</span><span className="task-due"><span />{dueDateLabel(task.dueDate)}</span><button className="icon-button task-action" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`}><Pencil size={15} /></button><button className="icon-button task-action delete-action" onClick={() => onDelete(task.id)} aria-label={`Delete ${task.title}`}><Trash2 size={15} /></button></div> }
