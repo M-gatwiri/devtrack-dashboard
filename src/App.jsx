@@ -22,7 +22,7 @@ const initialProjects = [
 ]
 const navItems = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/tasks', label: 'My tasks', icon: ListTodo, count: '8' },
+  { to: '/tasks', label: 'My tasks', icon: ListTodo, count: true },
   { to: '/board', label: 'Task board', icon: Columns3 },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
@@ -92,6 +92,7 @@ function App() {
   }, [projectDialog, shortcutsOpen, showAdd])
 
   const visibleTasks = useMemo(() => workspace.tasks.filter(task => `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')}`.toLowerCase().includes(query.toLowerCase())), [workspace.tasks, query])
+  const activeTaskCount = workspace.tasks.filter(task => !task.done).length
   const doneCount = workspace.tasks.filter(task => task.done).length
   const focusMinutes = workspace.focusSessions.reduce((total, session) => total + session.minutes, 0)
   const toggleTask = id => setWorkspace(value => ({ ...value, tasks: toggleTaskCompletion(value.tasks, id) }))
@@ -145,7 +146,7 @@ function App() {
       <a className="brand" href="/" onClick={event => event.preventDefault()}><span className="brand-mark"><Code2 size={21} strokeWidth={2.5} /></span><span>devtrack<span className="brand-dot">.</span></span></a>
       <button className="workspace-switch"><span className="workspace-avatar">S</span><span className="workspace-copy"><strong>Studio workspace</strong><small>Free plan</small></span><ChevronDown size={15} /></button>
       <div className="nav-caption">WORKSPACE</div>
-      <nav id="main-navigation" className="main-nav" aria-label="Main navigation">{navItems.map(({ to, label, icon: Icon, count }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{count && <span className="nav-count">{count}</span>}</NavLink>)}</nav>
+      <nav id="main-navigation" className="main-nav" aria-label="Main navigation">{navItems.map(({ to, label, icon: Icon, count }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{count && <span className="nav-count" aria-label={`${activeTaskCount} open tasks`}>{activeTaskCount}</span>}</NavLink>)}</nav>
       <div className="nav-caption projects-caption">YOUR PROJECTS <button aria-label="Add project" onClick={() => setProjectDialog(null)}><Plus size={15} /></button></div>
       <div className="project-nav">{workspace.projects.map(project => <button key={project.name} className="project-nav-item" onClick={() => { setPage('Projects'); setMenuOpen(false); window.history.pushState({}, '', '/projects') }}><span className={`project-dot ${project.color}`} />{project.name}</button>)}</div>
       <div className="sidebar-spacer" />
