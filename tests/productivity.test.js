@@ -28,6 +28,17 @@ test('legacy task deadlines migrate to date values without losing task fields', 
   assert.equal(tasks[2].due, 'No deadline')
 })
 
+test('task normalization drops malformed and impossible deadline dates', () => {
+  const tasks = normalizeTasks([
+    { id: 1, title: 'Bad format', dueDate: '12/02/2026' },
+    { id: 2, title: 'Impossible day', dueDate: '2026-02-30' },
+    { id: 3, title: 'Valid leap day', dueDate: '2028-02-29' },
+  ], referenceDate)
+  assert.deepEqual(tasks.map(task => task.dueDate), ['', '', '2028-02-29'])
+  assert.deepEqual(tasks.map(task => task.due), ['No deadline', 'No deadline', 'Feb 29'])
+  assert.equal(dueDateLabel('2026-02-30', referenceDate), 'No deadline')
+})
+
 test('streak counts consecutive completed days and allows activity through yesterday', () => {
   assert.equal(calculateStreak([
     { completedAt: '2026-12-01' },

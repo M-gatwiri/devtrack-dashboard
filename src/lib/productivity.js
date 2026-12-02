@@ -3,8 +3,17 @@ export function dateOffset(days, base = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+function isCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(0)
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
 export function dueDateLabel(value, base = new Date()) {
-  if (!value) return 'No deadline'
+  if (!isCalendarDate(value)) return 'No deadline'
   if (value === dateOffset(0, base)) return 'Today'
   if (value === dateOffset(1, base)) return 'Tomorrow'
   return new Date(`${value}T12:00:00`).toLocaleDateString('en', { month: 'short', day: '2-digit' })
@@ -20,7 +29,7 @@ export function shiftCalendarDate(value, view, amount) {
 
 export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
-    const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
+    const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
       ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
