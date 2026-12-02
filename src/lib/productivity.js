@@ -485,6 +485,7 @@ export function restoreWorkspaceData(data) {
       },
     },
     savedTaskViews: normalizeSavedTaskViews(data.savedTaskViews),
+    taskTemplates: normalizeTaskTemplates(data.taskTemplates),
     activeTaskTimer: recoverTaskTimer(data.activeTaskTimer),
   }
 }
@@ -564,6 +565,35 @@ export function normalizeTaskTags(value) {
 
 export function normalizeTaskCategory(value) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, 32) : 'General'
+}
+
+export function normalizeTaskTemplates(value) {
+  if (!Array.isArray(value)) return []
+  return value.filter(item => item && typeof item.name === 'string' && item.name.trim()).slice(0, 20).map(item => ({
+    id: typeof item.id === 'string' || Number.isFinite(item.id) ? item.id : `task-template-${Date.now()}`,
+    name: item.name.trim().slice(0, 48),
+    priority: ['Low', 'Medium', 'High'].includes(item.priority) ? item.priority : 'Medium',
+    category: normalizeTaskCategory(item.category),
+    tags: normalizeTaskTags(item.tags),
+    recurrence: ['Daily', 'Weekly', 'Monthly'].includes(item.recurrence) ? item.recurrence : 'Never',
+    estimatedMinutes: clampGoal(item.estimatedMinutes, 0, 0, 100000),
+    subtasks: normalizeSubtasks(item.subtasks).map(step => ({ ...step, done: false })),
+    notes: typeof item.notes === 'string' ? item.notes.slice(0, 5000) : '',
+  }))
+}
+
+export function saveTaskTemplate(templates, name, fields, idFactory = Date.now) {
+  const cleanName = String(name || '').trim().slice(0, 48)
+  const current = normalizeTaskTemplates(templates)
+  if (!cleanName) throw new Error('Template name is required')
+  if (current.some(item => item.name.toLowerCase() === cleanName.toLowerCase())) throw new Error('A task template with that name already exists')
+  if (current.length >= 20) throw new Error('You can save up to 20 task templates')
+  const template = normalizeTaskTemplates([{ ...fields, id: `task-template-${idFactory()}`, name: cleanName }])[0]
+  return [...current, template]
+}
+
+export function deleteTaskTemplate(templates, id) {
+  return normalizeTaskTemplates(templates).filter(item => String(item.id) !== String(id))
 }
 
 export function taskMatchesSearch(task, query) {
