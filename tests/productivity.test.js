@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -75,6 +75,12 @@ test('streak counts consecutive completed days and allows activity through yeste
   ], referenceDate), 3)
   assert.equal(calculateStreak([{ completedAt: '2026-11-30' }, { completedAt: '2026-11-29' }], referenceDate), 2)
   assert.equal(calculateStreak([], referenceDate), 0)
+})
+
+test('focus streak counts distinct active days and permits yesterday as the current run', () => {
+  const sessions = [{ date: '2026-12-01', minutes: 25 }, { date: '2026-12-01', minutes: 15 }, { date: '2026-11-30', minutes: 30 }, { date: '2026-11-28', minutes: 20 }, { date: '2026-12-01', minutes: 0 }]
+  assert.equal(calculateFocusStreak(sessions, referenceDate), 2)
+  assert.equal(calculateFocusStreak(sessions.filter(session => session.date === '2026-11-28'), referenceDate), 0)
 })
 
 test('weekly completion report compares the last seven days with the prior week', () => {

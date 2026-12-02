@@ -480,6 +480,14 @@ export function calculateStreak(tasks, base = new Date()) {
   return streak
 }
 
+export function calculateFocusStreak(sessions, base = new Date()) {
+  const activeDays = new Set(sessions.filter(session => Number(session.minutes) > 0 && isCalendarDate(session.date)).map(session => session.date))
+  let offset = activeDays.has(dateOffset(0, base)) ? 0 : 1
+  let streak = 0
+  while (activeDays.has(dateOffset(-offset, base))) { streak += 1; offset += 1 }
+  return streak
+}
+
 export function activityReport(tasks, focusSessions, days = 7, base = new Date()) {
   const length = days === 30 ? 30 : 7
   const firstDate = dateOffset(-(length - 1), base)
