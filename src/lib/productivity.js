@@ -685,6 +685,14 @@ export function addWorkspaceMember(members, name) {
   return normalizeWorkspaceMembers([...current, clean])
 }
 
+export function validateTaskAssignee(value, members) {
+  const clean = typeof value === 'string' ? value.trim() : ''
+  if (!clean) return ''
+  const assigned = normalizeWorkspaceMembers(members).find(member => member.toLowerCase() === clean.toLowerCase())
+  if (!assigned) throw new Error('Choose an assignee from this workspace')
+  return assigned
+}
+
 export function removeWorkspaceMember(workspace, name) {
   const key = String(name || '').toLowerCase()
   return {
