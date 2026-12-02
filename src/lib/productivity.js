@@ -51,7 +51,7 @@ export function normalizeTasks(tasks, base = new Date()) {
       ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
-      archivedAt: typeof task.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.archivedAt) ? task.archivedAt : '',
+      archivedAt: isCalendarDate(task.archivedAt) ? task.archivedAt : '',
       comments: Array.isArray(task.comments) ? task.comments.filter(item => item && typeof item.text === 'string').slice(-50).map(item => ({ id: item.id ?? Date.now(), text: item.text.slice(0, 1000), date: typeof item.date === 'string' ? item.date : '' })) : [],
       attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && /^data:[^;,]+;base64,[a-z\d+/]+=*$/i.test(file.data) && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
     }
@@ -274,7 +274,7 @@ export function restoreWorkspaceData(data) {
   for (const task of tasks) task.dependencies = task.dependencies.filter(id => taskIds.has(String(id)))
   return {
     tasks,
-    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', targetDate: isCalendarDate(project.targetDate) ? project.targetDate : '', milestones: normalizeMilestones(project.milestones), archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
+    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', targetDate: isCalendarDate(project.targetDate) ? project.targetDate : '', milestones: normalizeMilestones(project.milestones), archivedAt: isCalendarDate(project.archivedAt) ? project.archivedAt : '' })),
     activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && isCalendarDate(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, timestamp: typeof item.timestamp === 'string' ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && isCalendarDate(session.date)) : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),

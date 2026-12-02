@@ -454,6 +454,13 @@ test('workspace restore omits activity with impossible calendar dates', () => {
   assert.deepEqual(workspace.activity.map(item => item.title), ['Valid'])
 })
 
+test('task and project restore clear impossible archive dates', () => {
+  const tasks = normalizeTasks([{ id: 1, title: 'Task', archivedAt: '2026-02-30' }])
+  const workspace = restoreWorkspaceData({ tasks: [], projects: [{ name: 'Project', archivedAt: '2026-02-30' }] })
+  assert.equal(tasks[0].archivedAt, '')
+  assert.equal(workspace.projects[0].archivedAt, '')
+})
+
 test('project save rejects blank names and stale edits without changing existing records', () => {
   const projects = [{ name: 'Atlas', color: 'violet' }]
   assert.throws(() => saveProjectRecord(projects, { name: '  ' }), /name is required/)
