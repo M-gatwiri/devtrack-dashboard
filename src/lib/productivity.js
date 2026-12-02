@@ -48,7 +48,7 @@ export function normalizeTasks(tasks, base = new Date()) {
     const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
-      ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: task.recurrence || 'Never', status, done: status === 'Done',
+      ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: task.recurrence || 'Never', status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
       completedAt: isCalendarDate(task.completedAt) ? task.completedAt : undefined,
@@ -275,11 +275,11 @@ export function saveTaskRecord(tasks, task, editingId = null, idFactory = Date.n
   if (editingId !== null && editingId !== undefined) {
     const index = tasks.findIndex(item => String(item.id) === String(editingId))
     if (index < 0) throw new Error('Task no longer exists')
-    return tasks.map((item, row) => row === index ? { ...item, ...task, title, id: item.id } : item)
+    return tasks.map((item, row) => row === index ? { ...item, ...task, title, category: normalizeTaskCategory(task.category), id: item.id } : item)
   }
   const id = idFactory()
   if (tasks.some(item => String(item.id) === String(id))) throw new Error('Task identifier already exists')
-  return [{ ...task, id, title, done: false, status: task.status || 'Todo' }, ...tasks]
+  return [{ ...task, id, title, category: normalizeTaskCategory(task.category), done: false, status: task.status || 'Todo' }, ...tasks]
 }
 
 export function duplicateTask(tasks, taskId, idFactory = Date.now) {
@@ -465,6 +465,10 @@ export function dailyGoalProgress(tasks, focusSessions, goals = { tasks: 3, focu
 export function normalizeTaskTags(value) {
   const tags = Array.isArray(value) ? value : String(value || '').split(',')
   return [...new Set(tags.map(tag => String(tag).trim().replace(/^#/, '').slice(0, 24)).filter(Boolean))].slice(0, 6)
+}
+
+export function normalizeTaskCategory(value) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, 32) : 'General'
 }
 
 export function nextRecurringDate(value, recurrence, base = new Date()) {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -142,6 +142,13 @@ test('task tags are trimmed, de-duplicated, and limited to six safe labels', () 
   assert.equal(normalizeTaskTags(['x'.repeat(30)])[0].length, 24)
   assert.equal(normalizeTaskTags(['one', 'two', 'three', 'four', 'five', 'six', 'seven']).length, 6)
   assert.deepEqual(normalizeTasks([{ id: 4 }], referenceDate)[0].tags, [])
+})
+
+test('task categories support custom labels and normalize blank or oversized values', () => {
+  assert.equal(normalizeTaskCategory('  Incident response  '), 'Incident response')
+  assert.equal(normalizeTaskCategory(''), 'General')
+  assert.equal(normalizeTaskCategory('c'.repeat(40)).length, 32)
+  assert.equal(normalizeTasks([{ id: 1, category: '  Operations ' }], referenceDate)[0].category, 'Operations')
 })
 
 test('task ownership is normalized, searchable, and included in exports', () => {
