@@ -471,6 +471,13 @@ export function normalizeTaskCategory(value) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, 32) : 'General'
 }
 
+export function taskMatchesSearch(task, query) {
+  const search = String(query || '').trim().toLocaleLowerCase()
+  if (!search) return true
+  const searchable = [task.title, task.project, task.assignee, task.priority, task.category, task.dueDate, ...(task.tags || []), task.notes, ...(task.links || []), ...(task.subtasks || []).map(item => item.text), ...(task.comments || []).map(item => item.text)].filter(value => typeof value === 'string').join(' ').toLocaleLowerCase()
+  return searchable.includes(search)
+}
+
 export function nextRecurringDate(value, recurrence, base = new Date()) {
   if (!['Daily', 'Weekly', 'Monthly'].includes(recurrence)) return value || ''
   const sourceDate = isCalendarDate(value) ? value : dateOffset(0, base)
@@ -592,7 +599,7 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
   const filtered = tasks.filter(task => {
     if (Boolean(task.archivedAt) !== archived) return false
-    const matchesSearch = !search || `${task.title} ${task.project} ${task.assignee || ''} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')} ${task.notes || ''} ${(task.links || []).join(' ')} ${(task.comments || []).map(item => item.text).join(' ')}`.toLowerCase().includes(search)
+    const matchesSearch = taskMatchesSearch(task, search)
     const matchesPriority = priority === 'All priorities' || task.priority === priority
     const matchesCategory = category === 'All categories' || task.category === category
     const matchesTag = tag === 'All tags' || (task.tags || []).includes(tag)

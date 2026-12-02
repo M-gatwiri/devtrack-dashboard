@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -125,6 +125,15 @@ test('task filters combine status and priority without changing the source list'
 test('task filters can narrow by assignee alongside project and priority', () => {
   const tasks = [{ id: 1, project: 'Atlas', assignee: 'Alex', priority: 'High' }, { id: 2, project: 'Atlas', assignee: 'Sam', priority: 'High' }, { id: 3, project: 'Nova', assignee: 'Alex', priority: 'Low' }]
   assert.deepEqual(filterTasks(tasks, { assignee: 'Alex', project: 'Atlas', priority: 'High' }, referenceDate).map(task => task.id), [1])
+})
+
+test('global task search finds comment, checklist, due date, and link content', () => {
+  const task = { title: 'Release flow', dueDate: '2026-12-01', comments: [{ text: 'Waiting on security review' }], subtasks: [{ text: 'Verify keyboard support' }], links: ['https://example.com/runbook'] }
+  assert.equal(taskMatchesSearch(task, 'security review'), true)
+  assert.equal(taskMatchesSearch(task, 'keyboard support'), true)
+  assert.equal(taskMatchesSearch(task, '2026-12-01'), true)
+  assert.equal(taskMatchesSearch(task, 'example.com'), true)
+  assert.equal(taskMatchesSearch(task, 'no match'), false)
 })
 
 test('task sorting supports priority and due date with unscheduled work last', () => {
