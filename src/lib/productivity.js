@@ -41,8 +41,10 @@ export function taskTimeReport(tasks) {
 }
 
 export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now()) {
-  const entry = { id, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date, timestamp: new Date().toISOString() }
-  return { ...workspace, activity: [...(Array.isArray(workspace.activity) ? workspace.activity : []), entry].slice(-100) }
+  const history = Array.isArray(workspace.activity) ? workspace.activity : []
+  const uniqueId = id === Date.now() ? Math.max(Date.now(), ...history.map(item => Number(item.id) + 1).filter(Number.isFinite)) : id
+  const entry = { id: uniqueId, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date, timestamp: new Date().toISOString() }
+  return { ...workspace, activity: [...history, entry].slice(-100) }
 }
 
 export function normalizeMilestones(value) {

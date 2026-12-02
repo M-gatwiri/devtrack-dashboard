@@ -141,6 +141,12 @@ test('workspace activity is bounded, scoped in backups, and ignores malformed hi
   assert.equal(restored.activity.at(-1).title, 'Task 104')
 })
 
+test('rapid workspace activity entries keep unique event identifiers', () => {
+  const first = recordWorkspaceActivity({}, 'Task created', 'First')
+  const second = recordWorkspaceActivity(first, 'Task created', 'Second')
+  assert.notEqual(first.activity[0].id, second.activity[1].id)
+})
+
 test('activity reports aggregate the selected weekly and monthly windows', () => {
   const tasks = [{ completedAt: '2026-12-01' }, { completedAt: '2026-11-02' }, { completedAt: '2026-10-31' }]
   const sessions = [{ date: '2026-12-01', minutes: 25 }, { date: '2026-11-02', minutes: 50 }]
