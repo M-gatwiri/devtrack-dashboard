@@ -98,7 +98,7 @@ export function normalizeTasks(tasks, base = new Date()) {
     const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
-      ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: ['Daily', 'Weekly', 'Monthly', 'Custom'].includes(task.recurrence) ? task.recurrence : 'Never', recurrenceRule: normalizeRecurrenceRule(task.recurrenceRule), status, done: status === 'Done',
+      ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: ['Daily', 'Weekly', 'Monthly', 'Custom'].includes(task.recurrence) ? task.recurrence : 'Never', recurrenceRule: normalizeRecurrenceRule(task.recurrenceRule), recurrenceIndex: clampGoal(task.recurrenceIndex, 1, 1, 1000), status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
       parentTaskId: task.parentTaskId === task.id ? '' : (typeof task.parentTaskId === 'string' || Number.isFinite(task.parentTaskId) ? task.parentTaskId : ''),
@@ -685,7 +685,7 @@ export function normalizeRecurrenceRule(value) {
   const frequency = ['Daily', 'Weekly', 'Monthly'].includes(rule.frequency) ? rule.frequency : 'Weekly'
   const interval = clampGoal(rule.interval, 1, 1, 365)
   const weekdays = [...new Set((Array.isArray(rule.weekdays) ? rule.weekdays : []).filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b)
-  return { frequency, interval, weekdays }
+  return { frequency, interval, weekdays, endDate: isCalendarDate(rule.endDate) ? rule.endDate : '', maxOccurrences: clampGoal(rule.maxOccurrences, 0, 0, 1000) }
 }
 
 export function nextRecurringDate(value, recurrence, base = new Date(), recurrenceRule = {}) {
@@ -730,7 +730,11 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, status: 'Done', done: true, completedAt: dateOffset(0, base) }
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
   const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base, selected.recurrenceRule)
+  const rule = normalizeRecurrenceRule(selected.recurrenceRule)
+  const occurrence = clampGoal(selected.recurrenceIndex, 1, 1, 1000)
+  if ((rule.maxOccurrences && occurrence >= rule.maxOccurrences) || (rule.endDate && dueDate > rule.endDate)) return tasks.map(task => task.id === taskId ? completed : task)
   const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [] }
+  next.recurrenceIndex = occurrence + 1
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }
 

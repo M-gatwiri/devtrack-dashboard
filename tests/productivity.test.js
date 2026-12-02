@@ -293,12 +293,22 @@ test('recurring deadlines roll forward and clamp monthly dates to month end', ()
 })
 
 test('custom recurrence intervals and selected weekdays produce valid next dates', () => {
-  assert.deepEqual(normalizeRecurrenceRule({ frequency: 'Monthly', interval: 2, weekdays: [5, 1, 1, 9] }), { frequency: 'Monthly', interval: 2, weekdays: [1, 5] })
+  assert.deepEqual(normalizeRecurrenceRule({ frequency: 'Monthly', interval: 2, weekdays: [5, 1, 1, 9] }), { frequency: 'Monthly', interval: 2, weekdays: [1, 5], endDate: '', maxOccurrences: 0 })
   assert.equal(nextRecurringDate('2026-01-31', 'Custom', referenceDate, { frequency: 'Monthly', interval: 2 }), '2026-03-31')
   assert.equal(nextRecurringDate('2026-02-27', 'Custom', referenceDate, { frequency: 'Weekly', interval: 1, weekdays: [1] }), '2026-03-02')
   assert.equal(nextRecurringDate('2026-02-28', 'Custom', referenceDate, { frequency: 'Daily', interval: 2 }), '2026-03-02')
   const restored = normalizeTasks([{ id: 1, recurrence: 'Custom', recurrenceRule: { frequency: 'Daily', interval: 3 } }], referenceDate)[0]
-  assert.deepEqual(restored.recurrenceRule, { frequency: 'Daily', interval: 3, weekdays: [] })
+  assert.deepEqual(restored.recurrenceRule, { frequency: 'Daily', interval: 3, weekdays: [], endDate: '', maxOccurrences: 0 })
+})
+
+test('recurrence end dates and occurrence limits stop future instances safely', () => {
+  const task = { id: 1, title: 'Check release', dueDate: '2026-12-01', recurrence: 'Daily', recurrenceIndex: 2, recurrenceRule: { maxOccurrences: 2 }, done: false }
+  const limited = toggleTaskCompletion([task], 1, { base: referenceDate, idFactory: () => 'next' })
+  assert.equal(limited.length, 1)
+  assert.equal(limited[0].done, true)
+  const ending = toggleTaskCompletion([{ ...task, recurrenceIndex: 1, recurrenceRule: { endDate: '2026-12-01' } }], 1, { base: referenceDate, idFactory: () => 'next' })
+  assert.equal(ending.length, 1)
+  assert.equal(ending[0].done, true)
 })
 
 test('recurring deadlines recover from invalid source dates', () => {
