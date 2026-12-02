@@ -253,6 +253,19 @@ export function taskDateRangeReport(tasks, start, end) {
   return { start, end, tasksDue: dueTasks.length, completed: dueTasks.filter(task => task.done).length, completedDuringRange, overdueAtEnd, estimatedMinutes: dueTasks.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0), actualMinutes: dueTasks.reduce((sum, task) => sum + (Number(task.actualMinutes) || 0), 0), byProject }
 }
 
+export function taskDateRangeReportToCsv(report) {
+  const quote = value => {
+    const text = String(value ?? '')
+    const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+    return `"${safeText.replaceAll('"', '""')}"`
+  }
+  const rows = [['From', 'Through', 'Project', 'Tasks due', 'Completed due tasks', 'Estimated minutes', 'Actual minutes']]
+  const projects = report.byProject.length ? report.byProject : [{ project: '', due: 0, completed: 0, estimatedMinutes: 0, actualMinutes: 0 }]
+  for (const project of projects) rows.push([report.start, report.end, project.project, project.due, project.completed, project.estimatedMinutes, project.actualMinutes])
+  rows.push(['', '', 'Period totals', report.tasksDue, report.completed, report.estimatedMinutes, report.actualMinutes])
+  return rows.map(row => row.map(quote).join(',')).join('\r\n')
+}
+
 export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
   const list = [...projects]
   const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
