@@ -446,6 +446,21 @@ export function activityReport(tasks, focusSessions, days = 7, base = new Date()
   return { series, totalCompleted: series.reduce((total, day) => total + day.completeCount, 0), totalFocus: series.reduce((total, day) => total + day.focusMinutes, 0) }
 }
 
+export function weeklyCompletionReport(tasks, base = new Date()) {
+  const end = dateOffset(0, base)
+  const start = dateOffset(-6, base)
+  const completed = tasks.filter(task => isCalendarDate(task.completedAt) && task.completedAt >= start && task.completedAt <= end)
+  const counts = Array.from({ length: 7 }, (_, index) => {
+    const date = dateOffset(index - 6, base)
+    return { date, count: completed.filter(task => task.completedAt === date).length }
+  })
+  const previousStart = dateOffset(-13, base)
+  const previousEnd = dateOffset(-7, base)
+  const previous = tasks.filter(task => isCalendarDate(task.completedAt) && task.completedAt >= previousStart && task.completedAt <= previousEnd).length
+  const total = completed.length
+  return { start, end, total, previous, change: total - previous, averagePerDay: Number((total / 7).toFixed(1)), days: counts }
+}
+
 export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)

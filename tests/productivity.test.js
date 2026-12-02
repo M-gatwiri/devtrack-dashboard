@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -75,6 +75,22 @@ test('streak counts consecutive completed days and allows activity through yeste
   ], referenceDate), 3)
   assert.equal(calculateStreak([{ completedAt: '2026-11-30' }, { completedAt: '2026-11-29' }], referenceDate), 2)
   assert.equal(calculateStreak([], referenceDate), 0)
+})
+
+test('weekly completion report compares the last seven days with the prior week', () => {
+  const tasks = [
+    { completedAt: '2026-12-01' }, { completedAt: '2026-12-01' },
+    { completedAt: '2026-11-28' }, { completedAt: '2026-11-25' },
+    { completedAt: '2026-11-24' }, { completedAt: '2026-11-23' }, { completedAt: '2026-12-02' },
+  ]
+  const report = weeklyCompletionReport(tasks, referenceDate)
+  assert.equal(report.start, '2026-11-25')
+  assert.equal(report.end, '2026-12-01')
+  assert.equal(report.total, 4)
+  assert.equal(report.previous, 2)
+  assert.equal(report.change, 2)
+  assert.equal(report.averagePerDay, 0.6)
+  assert.equal(report.days.length, 7)
 })
 
 test('task filters combine status and priority without changing the source list', () => {
