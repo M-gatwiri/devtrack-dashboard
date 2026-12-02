@@ -235,6 +235,14 @@ test('activity reports omit dates outside the selected range', () => {
   assert.equal(report.totalFocus, 20)
 })
 
+test('empty activity reports provide zeroed weekly data for the chart empty state', () => {
+  const report = activityReport([], [], 7, referenceDate)
+  assert.equal(report.totalCompleted, 0)
+  assert.equal(report.totalFocus, 0)
+  assert.equal(report.series.length, 7)
+  assert.equal(report.series.every(day => day.completeCount === 0 && day.focusMinutes === 0), true)
+})
+
 test('daily goal limits protect dashboard progress from invalid settings', () => {
   const goals = dailyGoalProgress([], [], { tasks: 0, focusMinutes: 900 }, referenceDate)
   assert.equal(goals.taskGoal, 1)
