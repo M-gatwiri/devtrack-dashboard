@@ -21,7 +21,11 @@ Create a production build with `npm run build` and preview it with `npm run prev
 - Search across task details and projects. Filter tasks by status, priority, category, tag, project, and sort order; bulk archive, restore, and delete tasks.
 - Project management, project duplication with a fresh copy of its tasks, archive and restore, and starter project templates.
 - Project-filtered Kanban board with drag and drop, keyboard movement, and touch-friendly status controls.
-- Navigable monthly calendar with a selected-day agenda and date-prefilled task creation.
+- Navigable month, week, and day calendar views with deadline agendas and date-prefilled task creation.
+- Task effort estimates and manually logged actual minutes, with an estimate-versus-actual summary and CSV columns.
+- Project target dates and milestone timelines, including milestone starters in project templates.
+- Multiple isolated local workspaces with independent tasks, projects, timer history, preferences, and dashboard settings. Add a workspace with the plus button in the sidebar and switch from the workspace selector.
+- Global command palette for navigation, task/project creation, and theme changes (`Ctrl+K` or `Cmd+K`).
 - Pomodoro timer with preset or custom focus lengths and saved session history.
 - Daily productivity goals, streaks, light and dark themes, configurable dashboard widgets, and in-app notification preferences for task changes, overdue work, today's deadlines, upcoming deadlines, and focus sessions.
 - JSON workspace backup and restore, recovery snapshot for unreadable local workspace data, and spreadsheet-safe CSV task export.
@@ -31,7 +35,7 @@ Create a production build with `npm run build` and preview it with `npm run prev
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+K` or `Cmd+K` | Focus workspace search |
+| `Ctrl+K` or `Cmd+K` | Open the global command palette |
 | `N` | Create a task |
 | `?` | Open the shortcut guide |
 | `Esc` | Close a dialog or mobile menu |
@@ -41,7 +45,7 @@ Shortcuts are ignored while typing in a field.
 
 ## Data and privacy
 
-Workspace data is stored in LocalStorage under `devtrack.workspace.v1`. No server account is required. The first visit loads sample tasks and projects. Task file attachments are stored in the same browser storage, so keep them small and export backups regularly.
+Workspace data is stored in LocalStorage under `devtrack.workspace.v1`. Existing single-workspace data migrates into the first workspace when the app starts. No server account is required. The first visit loads sample tasks and projects. Task file attachments are stored in the same browser storage, so keep them small and export backups regularly. Local workspaces are limited to 20 to avoid unbounded growth in browser storage.
 
 Use **Settings → Workspace Data** to export or restore a JSON backup. Import validates and normalizes task, project, timer, dashboard, and notification data before replacing the current workspace. When startup encounters unreadable workspace data, it saves the original value as `devtrack.workspace.v1.recovery`; Settings provides a recovery action for compatible snapshots.
 

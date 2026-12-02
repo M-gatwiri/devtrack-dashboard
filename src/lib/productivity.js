@@ -16,13 +16,21 @@ export function normalizeTasks(tasks, base = new Date()) {
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
       ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
-      subtasks: normalizeSubtasks(task.subtasks), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
+      subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
       archivedAt: typeof task.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.archivedAt) ? task.archivedAt : '',
       comments: Array.isArray(task.comments) ? task.comments.filter(item => item && typeof item.text === 'string').slice(-50).map(item => ({ id: item.id ?? Date.now(), text: item.text.slice(0, 1000), date: typeof item.date === 'string' ? item.date : '' })) : [],
       attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && /^data:[^;,]+;base64,[a-z\d+/]+=*$/i.test(file.data) && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
     }
   })
+}
+
+export function taskTimeReport(tasks) {
+  const tracked = tasks.filter(task => task.estimatedMinutes > 0 || task.actualMinutes > 0)
+  const estimatedMinutes = tracked.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0)
+  const actualMinutes = tracked.reduce((sum, task) => sum + (Number(task.actualMinutes) || 0), 0)
+  const accuracyPercent = estimatedMinutes && actualMinutes ? Math.round(Math.min(estimatedMinutes, actualMinutes) / Math.max(estimatedMinutes, actualMinutes) * 100) : null
+  return { trackedTasks: tracked.length, estimatedMinutes, actualMinutes, varianceMinutes: actualMinutes - estimatedMinutes, accuracyPercent }
 }
 
 export function normalizeSubtasks(value) {
@@ -115,7 +123,7 @@ export function tasksToCsv(tasks) {
     const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
     return `"${safeText.replaceAll('"', '""')}"`
   }
-  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
+  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Estimated minutes', 'Actual minutes', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), task.estimatedMinutes, task.actualMinutes, (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
@@ -269,4 +277,32 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))
   if (sort === 'dueDate') return filtered.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'))
   return filtered
+}
+
+export function createWorkspaceStore(data, name = 'Studio workspace', id = 'studio') {
+  return { version: 2, activeWorkspaceId: id, workspaces: [{ id, name: String(name).trim().slice(0, 50) || 'Workspace', data }] }
+}
+
+export function normalizeWorkspaceStore(saved, legacyData) {
+  if (!saved || saved.version !== 2 || !Array.isArray(saved.workspaces)) return createWorkspaceStore(legacyData)
+  const workspaces = saved.workspaces.filter(item => item && typeof item.id === 'string' && item.id && typeof item.name === 'string' && item.data && Array.isArray(item.data.tasks) && Array.isArray(item.data.projects))
+    .slice(0, 20).map(item => ({ id: item.id.slice(0, 64), name: item.name.trim().slice(0, 50) || 'Workspace', data: item.data }))
+  if (!workspaces.length) return createWorkspaceStore(legacyData)
+  const activeWorkspaceId = workspaces.some(item => item.id === saved.activeWorkspaceId) ? saved.activeWorkspaceId : workspaces[0].id
+  return { version: 2, activeWorkspaceId, workspaces }
+}
+
+export function switchWorkspace(store, id) {
+  const target = store.workspaces.find(item => item.id === id)
+  return target ? { ...store, activeWorkspaceId: target.id } : store
+}
+
+export function addWorkspace(store, name, data, id = `workspace-${Date.now()}`) {
+  const cleanName = String(name || '').trim().slice(0, 50)
+  if (!cleanName || store.workspaces.length >= 20 || store.workspaces.some(item => item.name.toLowerCase() === cleanName.toLowerCase())) return store
+  return { ...store, activeWorkspaceId: id, workspaces: [...store.workspaces, { id, name: cleanName, data }] }
+}
+
+export function updateWorkspaceData(store, id, data) {
+  return { ...store, workspaces: store.workspaces.map(item => item.id === id ? { ...item, data } : item) }
 }

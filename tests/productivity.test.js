@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, archiveTask, calculateStreak, canCompleteTask, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, restoreTask, restoreWorkspaceData, tasksToCsv, toggleTaskCompletion, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -246,6 +246,30 @@ test('dependency cycle detection prevents deadlocked task graphs', () => {
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 1), true)
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 4), false)
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 3), true)
+})
+
+test('workspace store migrates legacy data and switches without mixing tasks or projects', () => {
+  const studio = { tasks: [{ id: 1, title: 'Studio task' }], projects: [{ name: 'Studio project' }] }
+  const migrated = normalizeWorkspaceStore({ tasks: [] }, studio)
+  assert.equal(migrated.version, 2)
+  assert.equal(migrated.workspaces[0].data.tasks[0].title, 'Studio task')
+  const empty = { tasks: [], projects: [] }
+  const expanded = addWorkspace(migrated, 'Personal', empty, 'personal')
+  const switched = switchWorkspace(updateWorkspaceData(expanded, 'studio', studio), 'personal')
+  assert.equal(switched.activeWorkspaceId, 'personal')
+  assert.deepEqual(switched.workspaces.map(item => item.data.tasks.length), [1, 0])
+  assert.equal(addWorkspace(expanded, 'personal', empty), expanded)
+  assert.equal(switchWorkspace(expanded, 'missing'), expanded)
+  assert.deepEqual(createWorkspaceStore(studio).workspaces[0].data.projects, studio.projects)
+})
+
+test('task time tracking normalizes invalid values and reports estimate variance', () => {
+  const tasks = normalizeTasks([{ id: 1, estimatedMinutes: 60, actualMinutes: 90 }, { id: 2, estimatedMinutes: -1, actualMinutes: 'invalid' }], referenceDate)
+  assert.deepEqual([tasks[0].estimatedMinutes, tasks[0].actualMinutes], [60, 90])
+  assert.deepEqual([tasks[1].estimatedMinutes, tasks[1].actualMinutes], [0, 0])
+  assert.deepEqual(taskTimeReport(tasks), { trackedTasks: 1, estimatedMinutes: 60, actualMinutes: 90, varianceMinutes: 30, accuracyPercent: 67 })
+  assert.equal(taskTimeReport([{ estimatedMinutes: 60, actualMinutes: 45 }]).accuracyPercent, 75)
+  assert.match(tasksToCsv([{ title: 'Timed', estimatedMinutes: 60, actualMinutes: 45 }]), /"60","45"/)
 })
 
 test('incomplete checklist items block completion and are removed cleanly with their dependencies', () => {
