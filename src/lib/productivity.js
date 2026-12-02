@@ -102,6 +102,20 @@ export function milestoneProgress(milestones, base = new Date()) {
   return { total: items.length, completed, percent: items.length ? Math.round(completed / items.length * 100) : 0, overdue: items.filter(item => !item.done && item.dueDate && item.dueDate < dateOffset(0, base)).length }
 }
 
+export function projectHealth(project, tasks = [], base = new Date()) {
+  const scoped = tasks.filter(task => task.project === project.name && !task.archivedAt)
+  const completed = scoped.filter(task => task.done).length
+  const progress = scoped.length ? Math.round(completed / scoped.length * 100) : Math.min(100, Math.max(0, Number(project.progress) || 0))
+  const today = dateOffset(0, base)
+  const overdueTasks = scoped.filter(task => !task.done && isCalendarDate(task.dueDate) && task.dueDate < today).length
+  const milestones = milestoneProgress(project.milestones, base)
+  const targetOverdue = isCalendarDate(project.targetDate) && project.targetDate < today && progress < 100
+  const health = scoped.length > 0 && completed === scoped.length ? 'Complete'
+    : overdueTasks > 0 || milestones.overdue > 0 || targetOverdue ? 'At risk'
+      : project.targetDate && project.targetDate >= today && project.targetDate <= dateOffset(7, base) && progress < 80 ? 'Watch' : 'On track'
+  return { health, progress, completed, total: scoped.length, overdueTasks, overdueMilestones: milestones.overdue, targetOverdue }
+}
+
 export function startTaskTimer(timer, taskId, now = Date.now()) {
   if (!taskId) throw new Error('Choose a task before starting a timer')
   if (timer?.status === 'running' && String(timer.taskId) !== String(taskId)) throw new Error('Stop the current task timer before starting another')
