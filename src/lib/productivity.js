@@ -274,7 +274,7 @@ export function restoreWorkspaceData(data) {
   for (const task of tasks) task.dependencies = task.dependencies.filter(id => taskIds.has(String(id)))
   return {
     tasks,
-    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', milestones: normalizeMilestones(project.milestones), archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
+    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', targetDate: isCalendarDate(project.targetDate) ? project.targetDate : '', milestones: normalizeMilestones(project.milestones), archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
     activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, timestamp: typeof item.timestamp === 'string' ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),

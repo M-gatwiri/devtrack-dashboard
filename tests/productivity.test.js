@@ -439,6 +439,11 @@ test('project target dates reject impossible dates while allowing empty targets'
   assert.throws(() => saveProjectRecord([], { name: 'Invalid target', targetDate: '2026-02-30' }), /valid calendar date/)
 })
 
+test('workspace restore clears invalid project target dates', () => {
+  const workspace = restoreWorkspaceData({ tasks: [], projects: [{ name: 'Invalid', targetDate: '2026-02-30' }, { name: 'Valid', targetDate: '2028-02-29' }] })
+  assert.deepEqual(workspace.projects.map(project => project.targetDate), ['', '2028-02-29'])
+})
+
 test('project save rejects blank names and stale edits without changing existing records', () => {
   const projects = [{ name: 'Atlas', color: 'violet' }]
   assert.throws(() => saveProjectRecord(projects, { name: '  ' }), /name is required/)
