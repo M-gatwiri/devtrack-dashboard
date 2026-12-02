@@ -718,6 +718,24 @@ export function nextRecurringDate(value, recurrence, base = new Date(), recurren
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+export function nextRecurringOccurrence(task, base = new Date()) {
+  if (!task || !['Daily', 'Weekly', 'Monthly', 'Custom'].includes(task.recurrence)) return null
+  const rule = normalizeRecurrenceRule(task.recurrenceRule)
+  const today = dateOffset(0, base)
+  let dueDate = nextRecurringDate(task.dueDate, task.recurrence, base, rule)
+  let recurrenceIndex = clampGoal(task.recurrenceIndex, 1, 1, 1000) + 1
+  let skipped = 0
+  while (dueDate && dueDate <= today && skipped < 1000) {
+    if (rule.maxOccurrences && recurrenceIndex >= rule.maxOccurrences) return null
+    if (rule.endDate && dueDate >= rule.endDate) return null
+    dueDate = nextRecurringDate(dueDate, task.recurrence, base, rule)
+    recurrenceIndex += 1
+    skipped += 1
+  }
+  if (!dueDate || skipped === 1000 || (rule.maxOccurrences && recurrenceIndex > rule.maxOccurrences) || (rule.endDate && dueDate > rule.endDate)) return null
+  return { dueDate, recurrenceIndex, skipped }
+}
+
 export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFactory = Date.now } = {}) {
   const selected = tasks.find(task => task.id === taskId)
   if (!selected) return tasks
@@ -729,12 +747,9 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   const group = selected.repeatGroupId || selected.id
   const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, status: 'Done', done: true, completedAt: dateOffset(0, base) }
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
-  const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base, selected.recurrenceRule)
-  const rule = normalizeRecurrenceRule(selected.recurrenceRule)
-  const occurrence = clampGoal(selected.recurrenceIndex, 1, 1, 1000)
-  if ((rule.maxOccurrences && occurrence >= rule.maxOccurrences) || (rule.endDate && dueDate > rule.endDate)) return tasks.map(task => task.id === taskId ? completed : task)
-  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [] }
-  next.recurrenceIndex = occurrence + 1
+  const occurrence = nextRecurringOccurrence(selected, base)
+  if (!occurrence) return tasks.map(task => task.id === taskId ? completed : task)
+  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate: occurrence.dueDate, due: dueDateLabel(occurrence.dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [], recurrenceIndex: occurrence.recurrenceIndex }
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }
 
