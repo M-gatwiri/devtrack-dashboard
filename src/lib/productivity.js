@@ -98,7 +98,7 @@ export function normalizeTasks(tasks, base = new Date()) {
     const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
-      ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: task.recurrence || 'Never', status, done: status === 'Done',
+      ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: ['Daily', 'Weekly', 'Monthly', 'Custom'].includes(task.recurrence) ? task.recurrence : 'Never', recurrenceRule: normalizeRecurrenceRule(task.recurrenceRule), status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
       parentTaskId: task.parentTaskId === task.id ? '' : (typeof task.parentTaskId === 'string' || Number.isFinite(task.parentTaskId) ? task.parentTaskId : ''),
@@ -651,7 +651,8 @@ export function normalizeTaskTemplates(value) {
     priority: ['Low', 'Medium', 'High'].includes(item.priority) ? item.priority : 'Medium',
     category: normalizeTaskCategory(item.category),
     tags: normalizeTaskTags(item.tags),
-    recurrence: ['Daily', 'Weekly', 'Monthly'].includes(item.recurrence) ? item.recurrence : 'Never',
+    recurrence: ['Daily', 'Weekly', 'Monthly', 'Custom'].includes(item.recurrence) ? item.recurrence : 'Never',
+    recurrenceRule: normalizeRecurrenceRule(item.recurrenceRule),
     estimatedMinutes: clampGoal(item.estimatedMinutes, 0, 0, 100000),
     subtasks: normalizeSubtasks(item.subtasks).map(step => ({ ...step, done: false })),
     notes: typeof item.notes === 'string' ? item.notes.slice(0, 5000) : '',
@@ -679,16 +680,39 @@ export function taskMatchesSearch(task, query) {
   return searchable.includes(search)
 }
 
-export function nextRecurringDate(value, recurrence, base = new Date()) {
-  if (!['Daily', 'Weekly', 'Monthly'].includes(recurrence)) return value || ''
+export function normalizeRecurrenceRule(value) {
+  const rule = value && typeof value === 'object' ? value : {}
+  const frequency = ['Daily', 'Weekly', 'Monthly'].includes(rule.frequency) ? rule.frequency : 'Weekly'
+  const interval = clampGoal(rule.interval, 1, 1, 365)
+  const weekdays = [...new Set((Array.isArray(rule.weekdays) ? rule.weekdays : []).filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b)
+  return { frequency, interval, weekdays }
+}
+
+export function nextRecurringDate(value, recurrence, base = new Date(), recurrenceRule = {}) {
+  if (!['Daily', 'Weekly', 'Monthly', 'Custom'].includes(recurrence)) return value || ''
+  const rule = normalizeRecurrenceRule(recurrenceRule)
+  const frequency = recurrence === 'Custom' ? rule.frequency : recurrence
+  const interval = recurrence === 'Custom' ? rule.interval : 1
   const sourceDate = isCalendarDate(value) ? value : dateOffset(0, base)
   const date = new Date(`${sourceDate}T12:00:00`)
   const day = date.getDate()
-  if (recurrence === 'Daily') date.setDate(day + 1)
-  if (recurrence === 'Weekly') date.setDate(day + 7)
-  if (recurrence === 'Monthly') {
+  if (frequency === 'Daily') date.setDate(day + interval)
+  if (frequency === 'Weekly' && recurrence === 'Custom' && rule.weekdays.length) {
+    const start = new Date(date)
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+    let offset = 1
+    for (; offset <= interval * 7 + 7; offset += 1) {
+      const candidate = new Date(date)
+      candidate.setDate(day + offset)
+      const candidateWeek = new Date(candidate)
+      candidateWeek.setDate(candidateWeek.getDate() - ((candidateWeek.getDay() + 6) % 7))
+      const weekDistance = Math.round((Date.UTC(candidateWeek.getFullYear(), candidateWeek.getMonth(), candidateWeek.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 604800000)
+      if (rule.weekdays.includes(candidate.getDay()) && weekDistance % interval === 0) { date.setTime(candidate.getTime()); break }
+    }
+  } else if (frequency === 'Weekly') date.setDate(day + interval * 7)
+  if (frequency === 'Monthly') {
     date.setDate(1)
-    date.setMonth(date.getMonth() + 1)
+    date.setMonth(date.getMonth() + interval)
     date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()))
   }
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -705,7 +729,7 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   const group = selected.repeatGroupId || selected.id
   const completed = { ...selected, repeatGroupId: selected.recurrence !== 'Never' ? group : selected.repeatGroupId, status: 'Done', done: true, completedAt: dateOffset(0, base) }
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
-  const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base)
+  const dueDate = nextRecurringDate(selected.dueDate, selected.recurrence, base, selected.recurrenceRule)
   const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate, due: dueDateLabel(dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [] }
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }

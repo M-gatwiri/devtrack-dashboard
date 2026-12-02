@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeRecurrenceRule, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -290,6 +290,15 @@ test('recurring deadlines roll forward and clamp monthly dates to month end', ()
   assert.equal(nextRecurringDate('2026-01-31', 'Monthly', referenceDate), '2026-02-28')
   assert.equal(nextRecurringDate('2024-01-31', 'Monthly', referenceDate), '2024-02-29')
   assert.equal(nextRecurringDate('', 'Never', referenceDate), '')
+})
+
+test('custom recurrence intervals and selected weekdays produce valid next dates', () => {
+  assert.deepEqual(normalizeRecurrenceRule({ frequency: 'Monthly', interval: 2, weekdays: [5, 1, 1, 9] }), { frequency: 'Monthly', interval: 2, weekdays: [1, 5] })
+  assert.equal(nextRecurringDate('2026-01-31', 'Custom', referenceDate, { frequency: 'Monthly', interval: 2 }), '2026-03-31')
+  assert.equal(nextRecurringDate('2026-02-27', 'Custom', referenceDate, { frequency: 'Weekly', interval: 1, weekdays: [1] }), '2026-03-02')
+  assert.equal(nextRecurringDate('2026-02-28', 'Custom', referenceDate, { frequency: 'Daily', interval: 2 }), '2026-03-02')
+  const restored = normalizeTasks([{ id: 1, recurrence: 'Custom', recurrenceRule: { frequency: 'Daily', interval: 3 } }], referenceDate)[0]
+  assert.deepEqual(restored.recurrenceRule, { frequency: 'Daily', interval: 3, weekdays: [] })
 })
 
 test('recurring deadlines recover from invalid source dates', () => {
