@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -513,6 +513,13 @@ test('dependency cycle detection prevents deadlocked task graphs', () => {
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 1), true)
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 4), false)
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 3), true)
+})
+
+test('dependency status names incomplete blockers and downstream work', () => {
+  const tasks = [{ id: 1, title: 'Design API', done: false }, { id: 2, title: 'Implement API', dependencies: [1], done: false }, { id: 3, title: 'Write docs', dependencies: [1], done: true }]
+  assert.deepEqual(taskDependencyStatus(tasks[1], tasks), { blocked: true, blockedBy: [tasks[0]], blocking: [] })
+  assert.deepEqual(taskDependencyStatus(tasks[0], tasks), { blocked: false, blockedBy: [], blocking: [tasks[1]] })
+  assert.equal(taskDependencyStatus({ ...tasks[1], dependencies: [1] }, [{ ...tasks[0], done: true }, tasks[1], tasks[2]]).blocked, false)
 })
 
 test('workspace store migrates legacy data and switches without mixing tasks or projects', () => {

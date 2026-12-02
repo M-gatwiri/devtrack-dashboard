@@ -333,6 +333,15 @@ export function canCompleteTask(task, tasks) {
   return dependenciesDone && checklistDone && childTasksDone
 }
 
+export function taskDependencyStatus(task, tasks) {
+  const blockedBy = (task.dependencies || []).flatMap(id => {
+    const blocker = tasks.find(item => String(item.id) === String(id))
+    return blocker && !blocker.done && !blocker.archivedAt ? [blocker] : []
+  })
+  const blocking = tasks.filter(item => !item.done && !item.archivedAt && (item.dependencies || []).some(id => String(id) === String(task.id)))
+  return { blocked: blockedBy.length > 0, blockedBy, blocking }
+}
+
 export function wouldCreateParentCycle(tasks, taskId, parentTaskId) {
   if (parentTaskId == null || parentTaskId === '') return false
   const byId = new Map(tasks.map(task => [String(task.id), task]))
