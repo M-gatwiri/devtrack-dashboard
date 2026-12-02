@@ -240,6 +240,19 @@ export function projectWorkflowReport(projects, tasks) {
   })
 }
 
+export function taskDateRangeReport(tasks, start, end) {
+  if (!isCalendarDate(start) || !isCalendarDate(end) || start > end) throw new Error('Choose a valid date range with the start on or before the end')
+  const active = tasks.filter(task => !task.archivedAt)
+  const dueTasks = active.filter(task => isCalendarDate(task.dueDate) && task.dueDate >= start && task.dueDate <= end)
+  const completedDuringRange = active.filter(task => isCalendarDate(task.completedAt) && task.completedAt >= start && task.completedAt <= end).length
+  const overdueAtEnd = active.filter(task => !task.done && isCalendarDate(task.dueDate) && task.dueDate <= end).length
+  const byProject = [...new Set(dueTasks.map(task => task.project || 'Personal'))].sort((a, b) => a.localeCompare(b)).map(project => {
+    const scoped = dueTasks.filter(task => (task.project || 'Personal') === project)
+    return { project, due: scoped.length, completed: scoped.filter(task => task.done).length, estimatedMinutes: scoped.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0), actualMinutes: scoped.reduce((sum, task) => sum + (Number(task.actualMinutes) || 0), 0) }
+  })
+  return { start, end, tasksDue: dueTasks.length, completed: dueTasks.filter(task => task.done).length, completedDuringRange, overdueAtEnd, estimatedMinutes: dueTasks.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0), actualMinutes: dueTasks.reduce((sum, task) => sum + (Number(task.actualMinutes) || 0), 0), byProject }
+}
+
 export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
   const list = [...projects]
   const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })

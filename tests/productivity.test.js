@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, addWorkspaceMember, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberTaskHistory, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, nextRecurringOccurrence, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeRecurrenceRule, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceMembers, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkflowReport, reconcileProjectTaskStatuses, projectWorkloadReport, removeWorkspaceMember, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, validateTaskAssignee, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, addWorkspaceMember, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberTaskHistory, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, nextRecurringOccurrence, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeRecurrenceRule, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceMembers, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkflowReport, reconcileProjectTaskStatuses, projectWorkloadReport, removeWorkspaceMember, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDateRangeReport, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, validateTaskAssignee, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -744,6 +744,18 @@ test('project activity metadata separates tasks that share a title', () => {
 test('project task report compares estimated and actual effort and excludes archived work', () => {
   const tasks = [{ project: 'Atlas', dueDate: '2026-11-30', done: false, estimatedMinutes: 60, actualMinutes: 90 }, { project: 'Atlas', dueDate: '', done: true, estimatedMinutes: 30, actualMinutes: 20 }, { project: 'Atlas', archivedAt: '2026-11-30', estimatedMinutes: 100, actualMinutes: 100 }]
   assert.deepEqual(projectTaskReport({ name: 'Atlas' }, tasks, referenceDate), { totalTasks: 2, completedTasks: 1, overdueTasks: 1, trackedTasks: 2, estimatedMinutes: 90, actualMinutes: 110, varianceMinutes: 20 })
+})
+
+test('date-range task reports summarize due work, completions, effort, and empty periods', () => {
+  const tasks = [
+    { project: 'Atlas', dueDate: '2026-12-01', completedAt: '2026-12-01', done: true, estimatedMinutes: 60, actualMinutes: 45 },
+    { project: 'Atlas', dueDate: '2026-12-05', done: false, estimatedMinutes: 30, actualMinutes: 10 },
+    { project: 'Nova', dueDate: '2026-11-30', done: false },
+    { project: 'Atlas', dueDate: '2026-12-03', done: false, archivedAt: '2026-12-01' },
+  ]
+  assert.deepEqual(taskDateRangeReport(tasks, '2026-12-01', '2026-12-05'), { start: '2026-12-01', end: '2026-12-05', tasksDue: 2, completed: 1, completedDuringRange: 1, overdueAtEnd: 2, estimatedMinutes: 90, actualMinutes: 55, byProject: [{ project: 'Atlas', due: 2, completed: 1, estimatedMinutes: 90, actualMinutes: 55 }] })
+  assert.deepEqual(taskDateRangeReport([], '2026-12-01', '2026-12-05').byProject, [])
+  assert.throws(() => taskDateRangeReport(tasks, '2026-12-05', '2026-12-01'), /valid date range/)
 })
 
 test('milestone normalization clears impossible calendar dates', () => {
