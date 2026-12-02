@@ -527,6 +527,23 @@ export function weeklyCompletionReport(tasks, base = new Date()) {
   return { start, end, total, previous, change: total - previous, averagePerDay: Number((total / 7).toFixed(1)), days: counts }
 }
 
+export function focusTimeReport(sessions, days = 7, base = new Date()) {
+  const length = days === 30 ? 30 : 7
+  const currentEnd = dateOffset(0, base)
+  const currentStart = dateOffset(-(length - 1), base)
+  const previousEnd = dateOffset(-length, base)
+  const previousStart = dateOffset(-(length * 2 - 1), base)
+  const valid = sessions.filter(session => isCalendarDate(session.date) && Number.isFinite(Number(session.minutes)) && Number(session.minutes) > 0)
+  const sumRange = (start, end) => valid.filter(session => session.date >= start && session.date <= end).reduce((sum, session) => sum + Number(session.minutes), 0)
+  const series = Array.from({ length }, (_, index) => {
+    const date = dateOffset(index - (length - 1), base)
+    return { date, minutes: valid.filter(session => session.date === date).reduce((sum, session) => sum + Number(session.minutes), 0) }
+  })
+  const total = sumRange(currentStart, currentEnd)
+  const previous = sumRange(previousStart, previousEnd)
+  return { start: currentStart, end: currentEnd, total, previous, change: total - previous, activeDays: series.filter(day => day.minutes > 0).length, averagePerDay: Number((total / length).toFixed(1)), series }
+}
+
 export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
