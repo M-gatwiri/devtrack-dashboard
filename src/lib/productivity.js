@@ -540,7 +540,15 @@ export function mergeWorkspaceData(current, incoming) {
   const sessionIds = new Set(existing.focusSessions.map(sessionKey))
   const newSessions = imported.focusSessions.filter(session => { const key = sessionKey(session); if (sessionIds.has(key)) return false; sessionIds.add(key); return true })
   const focusSessions = [...existing.focusSessions, ...newSessions].slice(-1000)
-  return { data: { ...existing, tasks, projects, activity, focusSessions }, summary: { tasksAdded: imported.tasks.length, projectsAdded: imported.projects.length, taskIdsRemapped: remapped, duplicateProjectsRenamed: projectMap.size, activityAdded: newActivity.length, activitySkipped: imported.activity.length - newActivity.length, focusSessionsAdded: newSessions.length, focusSessionsSkipped: imported.focusSessions.length - newSessions.length } }
+  const existingNotificationIds = new Set((existing.notificationHistory || []).map(item => item.id))
+  let notificationHistoryAdded = 0
+  for (const item of imported.notificationHistory || []) {
+    if (!item || typeof item.id !== 'string' || typeof item.taskTitle !== 'string' || !isCalendarDate(item.dueDate) || existingNotificationIds.has(item.id)) continue
+    existingNotificationIds.add(item.id)
+    notificationHistoryAdded += 1
+  }
+  const notificationHistory = mergeNotificationHistory(existing.notificationHistory || [], imported.notificationHistory || [])
+  return { data: { ...existing, tasks, projects, activity, focusSessions, notificationHistory }, summary: { tasksAdded: imported.tasks.length, projectsAdded: imported.projects.length, taskIdsRemapped: remapped, duplicateProjectsRenamed: projectMap.size, activityAdded: newActivity.length, activitySkipped: imported.activity.length - newActivity.length, focusSessionsAdded: newSessions.length, focusSessionsSkipped: imported.focusSessions.length - newSessions.length, notificationHistoryAdded } }
 }
 
 function clampGoal(value, fallback, min, max) {
