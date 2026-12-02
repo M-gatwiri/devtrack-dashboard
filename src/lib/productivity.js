@@ -206,6 +206,16 @@ export function memberWorkloadReport(tasks, today = dateOffset(0)) {
   return [...members.values()].sort((a, b) => b.assigned - a.assigned || a.name.localeCompare(b.name))
 }
 
+export function memberTaskHistory(tasks, members = []) {
+  const names = normalizeWorkspaceMembers(members, tasks)
+  return names.map(name => {
+    const assigned = tasks.filter(task => task.assignee?.toLowerCase() === name.toLowerCase())
+    const completed = assigned.filter(task => task.done || isCalendarDate(task.completedAt))
+    const recentCompleted = completed.filter(task => isCalendarDate(task.completedAt)).sort((a, b) => b.completedAt.localeCompare(a.completedAt)).slice(0, 5).map(task => ({ id: task.id, title: task.title, project: task.project || 'Personal', completedAt: task.completedAt }))
+    return { name, assigned: assigned.length, active: assigned.filter(task => !task.done && !task.archivedAt).length, completed: completed.length, recentCompleted }
+  })
+}
+
 export function projectWorkloadReport(projects, tasks, today = dateOffset(0)) {
   return projects.filter(project => !project.archivedAt).map(project => {
     const scoped = tasks.filter(task => task.project === project.name && !task.archivedAt)

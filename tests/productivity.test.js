@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, addWorkspaceMember, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, nextRecurringOccurrence, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeRecurrenceRule, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceMembers, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkflowReport, reconcileProjectTaskStatuses, projectWorkloadReport, removeWorkspaceMember, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, validateTaskAssignee, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, addWorkspaceMember, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberTaskHistory, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, nextRecurringOccurrence, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeRecurrenceRule, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceMembers, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkflowReport, reconcileProjectTaskStatuses, projectWorkloadReport, removeWorkspaceMember, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskDependencyStatus, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, validateTaskAssignee, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -64,6 +64,18 @@ test('member workload summarizes actual assigned, completed, overdue, and unassi
   assert.deepEqual(report, [
     { name: 'Mina', assigned: 2, completed: 1, overdue: 1 },
     { name: 'Unassigned', assigned: 1, completed: 0, overdue: 0 },
+  ])
+})
+
+test('member task history returns completed items by their stored completion dates', () => {
+  const history = memberTaskHistory([
+    { id: 1, title: 'Ship API', project: 'Atlas', assignee: 'Mina', done: true, completedAt: '2026-11-30' },
+    { id: 2, title: 'Write docs', project: 'Atlas', assignee: 'Mina', done: false },
+    { id: 3, title: 'Old task', assignee: 'Mina', done: true, completedAt: '2026-11-01', archivedAt: '2026-11-02' },
+  ], ['Mina', 'Sam'])
+  assert.deepEqual(history, [
+    { name: 'Mina', assigned: 3, active: 1, completed: 2, recentCompleted: [{ id: 1, title: 'Ship API', project: 'Atlas', completedAt: '2026-11-30' }, { id: 3, title: 'Old task', project: 'Personal', completedAt: '2026-11-01' }] },
+    { name: 'Sam', assigned: 0, active: 0, completed: 0, recentCompleted: [] },
   ])
 })
 
