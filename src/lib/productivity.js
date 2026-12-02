@@ -141,6 +141,7 @@ export function sortProjects(projects, sort = 'name', tasks = [], base = new Dat
   if (sort === 'progress') return list.sort((a, b) => projectHealth(b, tasks, base).progress - projectHealth(a, tasks, base).progress || nameOrder(a, b))
   if (sort === 'targetDate') return list.sort((a, b) => (a.targetDate || '9999-12-31').localeCompare(b.targetDate || '9999-12-31') || nameOrder(a, b))
   if (sort === 'tasks') return list.sort((a, b) => projectHealth(b, tasks, base).total - projectHealth(a, tasks, base).total || nameOrder(a, b))
+  if (sort === 'health') { const rank = { 'At risk': 0, Watch: 1, 'On track': 2, Complete: 3 }; return list.sort((a, b) => rank[projectHealth(a, tasks, base).health] - rank[projectHealth(b, tasks, base).health] || nameOrder(a, b)) }
   return list.sort(nameOrder)
 }
 

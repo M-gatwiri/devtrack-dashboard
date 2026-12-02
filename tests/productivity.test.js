@@ -508,6 +508,9 @@ test('project sorting supports alphabetical, progress, target date, and task vol
   assert.deepEqual(sortProjects(projects, 'progress', tasks).map(item => item.name), ['Beta', 'Zulu', 'Alpha'])
   assert.deepEqual(sortProjects(projects, 'targetDate').map(item => item.name), ['Alpha', 'Zulu', 'Beta'])
   assert.deepEqual(sortProjects(projects, 'tasks', tasks).map(item => item.name), ['Alpha', 'Beta', 'Zulu'])
+  const healthProjects = [{ name: 'Risk', targetDate: '2026-11-30' }, { name: 'Done' }, { name: 'Watch', targetDate: '2026-12-05' }, { name: 'On track' }]
+  const healthTasks = [{ project: 'Risk', done: false }, { project: 'Done', done: true }, { project: 'Watch', done: false }, { project: 'On track', done: false }]
+  assert.deepEqual(sortProjects(healthProjects, 'health', healthTasks, referenceDate).map(item => item.name), ['Risk', 'Watch', 'On track', 'Done'])
 })
 
 test('project activity summary scopes matching task records and returns the latest five', () => {
