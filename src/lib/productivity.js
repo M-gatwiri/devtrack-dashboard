@@ -249,6 +249,7 @@ export function normalizeSavedTaskViews(value) {
       assignee: typeof filters.assignee === 'string' ? filters.assignee.slice(0, 60) : 'All assignees',
       deadline: TASK_VIEW_DEADLINES.includes(filters.deadline) ? filters.deadline : 'All deadlines',
       hierarchy: ['All relationships', 'Parent tasks', 'Subtasks', 'Standalone'].includes(filters.hierarchy) ? filters.hierarchy : 'All relationships',
+      dependency: ['All dependencies', 'Blocked', 'Unblocked'].includes(filters.dependency) ? filters.dependency : 'All dependencies',
       sort: TASK_VIEW_SORTS.includes(filters.sort) ? filters.sort : 'manual', archived: filters.archived === true,
     } }]
   })
@@ -781,7 +782,7 @@ export function focusTimeReport(sessions, days = 7, base = new Date()) {
   return { start: currentStart, end: currentEnd, total, previous, change: total - previous, activeDays: series.filter(day => day.minutes > 0).length, averagePerDay: Number((total / length).toFixed(1)), series }
 }
 
-export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', deadline = 'All deadlines', hierarchy = 'All relationships', archived = false, sort = 'manual' } = {}, base = new Date()) {
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', deadline = 'All deadlines', hierarchy = 'All relationships', dependency = 'All dependencies', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
@@ -800,13 +801,17 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
       || (hierarchy === 'Parent tasks' && hasChildren)
       || (hierarchy === 'Subtasks' && hasParent)
       || (hierarchy === 'Standalone' && !hasParent && !hasChildren)
+    const isBlocked = taskDependencyStatus(task, tasks).blocked
+    const matchesDependency = dependency === 'All dependencies'
+      || (dependency === 'Blocked' && isBlocked)
+      || (dependency === 'Unblocked' && !isBlocked)
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
       || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
       || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
       || (status === 'Completed' && task.done)
       || (status === 'Recently completed' && task.done && task.completedAt >= dateOffset(-6, base) && task.completedAt <= today)
-    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesDeadline && matchesHierarchy && matchesStatus
+    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesDeadline && matchesHierarchy && matchesDependency && matchesStatus
   })
 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))
