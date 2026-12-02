@@ -116,6 +116,15 @@ export function projectHealth(project, tasks = [], base = new Date()) {
   return { health, progress, completed, total: scoped.length, overdueTasks, overdueMilestones: milestones.overdue, targetOverdue }
 }
 
+export function projectTaskReport(project, tasks, base = new Date()) {
+  const scoped = tasks.filter(task => task.project === project.name && !task.archivedAt)
+  const tracked = scoped.filter(task => Number(task.estimatedMinutes) > 0 || Number(task.actualMinutes) > 0)
+  const estimatedMinutes = tracked.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0)
+  const actualMinutes = tracked.reduce((sum, task) => sum + (Number(task.actualMinutes) || 0), 0)
+  const overdue = scoped.filter(task => !task.done && isCalendarDate(task.dueDate) && task.dueDate < dateOffset(0, base)).length
+  return { totalTasks: scoped.length, completedTasks: scoped.filter(task => task.done).length, overdueTasks: overdue, trackedTasks: tracked.length, estimatedMinutes, actualMinutes, varianceMinutes: actualMinutes - estimatedMinutes }
+}
+
 export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
   const list = [...projects]
   const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
