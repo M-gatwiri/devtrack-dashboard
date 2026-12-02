@@ -86,7 +86,7 @@ export function normalizeMilestones(value) {
   return value.slice(0, 8).flatMap((item, index) => {
     const title = typeof item === 'string' ? item : item?.title
     if (typeof title !== 'string' || !title.trim()) return []
-    const dueDate = typeof item?.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : ''
+    const dueDate = isCalendarDate(item?.dueDate) ? item.dueDate : ''
     return [{ id: String(item?.id || `milestone-${index}`), title: title.trim().slice(0, 100), description: typeof item?.description === 'string' ? item.description.trim().slice(0, 500) : '', dueDate, done: item?.done === true }]
   })
 }

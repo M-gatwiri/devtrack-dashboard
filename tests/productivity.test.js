@@ -375,6 +375,12 @@ test('milestones preserve details and report overdue progress', () => {
   assert.deepEqual(milestoneProgress(items, new Date(2026, 11, 2, 12)), { total: 2, completed: 1, percent: 50, overdue: 1 })
 })
 
+test('milestone normalization clears impossible calendar dates', () => {
+  const items = normalizeMilestones([{ title: 'Invalid', dueDate: '2026-02-30' }, { title: 'Valid leap day', dueDate: '2028-02-29' }])
+  assert.deepEqual(items.map(item => item.dueDate), ['', '2028-02-29'])
+  assert.equal(milestoneProgress(items, new Date(2026, 2, 1, 12)).overdue, 0)
+})
+
 test('task timers recover interrupted sessions paused and log time once', () => {
   const timer = startTaskTimer(null, 'task-a', 1000)
   const recovered = recoverTaskTimer(timer, 121000)
