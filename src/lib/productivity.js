@@ -125,6 +125,39 @@ export function sortProjects(projects, sort = 'name', tasks = [], base = new Dat
   return list.sort(nameOrder)
 }
 
+const TASK_VIEW_STATUSES = ['All tasks', 'Today', 'Upcoming', 'Overdue', 'Completed', 'Recently completed']
+const TASK_VIEW_PRIORITIES = ['All priorities', 'High', 'Medium', 'Low']
+const TASK_VIEW_SORTS = ['manual', 'priority', 'dueDate']
+export function normalizeSavedTaskViews(value) {
+  if (!Array.isArray(value)) return []
+  return value.slice(-20).flatMap((item, index) => {
+    const name = typeof item?.name === 'string' ? item.name.trim().slice(0, 32) : ''
+    if (!name) return []
+    const filters = item.filters || {}
+    return [{ id: String(item.id || `task-view-${index}`), name, filters: {
+      status: TASK_VIEW_STATUSES.includes(filters.status) ? filters.status : 'All tasks',
+      priority: TASK_VIEW_PRIORITIES.includes(filters.priority) ? filters.priority : 'All priorities',
+      category: typeof filters.category === 'string' ? filters.category.slice(0, 32) : 'All categories',
+      tag: typeof filters.tag === 'string' ? filters.tag.slice(0, 24) : 'All tags',
+      project: typeof filters.project === 'string' ? filters.project.slice(0, 50) : 'All projects',
+      sort: TASK_VIEW_SORTS.includes(filters.sort) ? filters.sort : 'manual', archived: filters.archived === true,
+    } }]
+  })
+}
+
+export function saveTaskView(views, name, filters, id = `task-view-${Date.now()}`) {
+  const clean = String(name || '').trim().slice(0, 32)
+  if (!clean) throw new Error('Saved view name is required')
+  const current = normalizeSavedTaskViews(views)
+  if (current.some(view => view.name.toLowerCase() === clean.toLowerCase())) throw new Error('A saved view with that name already exists')
+  if (current.length >= 20) throw new Error('You can save up to 20 task views')
+  return [...current, ...normalizeSavedTaskViews([{ id, name: clean, filters }])]
+}
+
+export function deleteTaskView(views, id) {
+  return normalizeSavedTaskViews(views).filter(view => view.id !== String(id))
+}
+
 export function startTaskTimer(timer, taskId, now = Date.now()) {
   if (!taskId) throw new Error('Choose a task before starting a timer')
   if (timer?.status === 'running' && String(timer.taskId) !== String(taskId)) throw new Error('Stop the current task timer before starting another')
@@ -323,6 +356,7 @@ export function restoreWorkspaceData(data) {
         projects: data.dashboard?.widgets?.projects !== false,
       },
     },
+    savedTaskViews: normalizeSavedTaskViews(data.savedTaskViews),
     activeTaskTimer: recoverTaskTimer(data.activeTaskTimer),
   }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -128,6 +128,16 @@ test('task ownership is normalized, searchable, and included in exports', () => 
   assert.equal(tasks[1].assignee.length, 60)
   assert.deepEqual(filterTasks(tasks, { query: 'alex morgan' }, referenceDate).map(task => task.id), [1])
   assert.match(tasksToCsv(tasks), /"Review API","Atlas","Alex Morgan"/)
+})
+
+test('saved task views validate names, normalize filters, and can be removed', () => {
+  const views = saveTaskView([], 'Overdue bugs', { status: 'Overdue', category: 'Bug', priority: 'High', sort: 'dueDate' }, 'v1')
+  assert.equal(views[0].filters.status, 'Overdue')
+  assert.equal(views[0].filters.category, 'Bug')
+  assert.equal(views[0].filters.sort, 'dueDate')
+  assert.throws(() => saveTaskView(views, ' OVERDUE BUGS ', {}), /already exists/)
+  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', sort: 'manual', archived: true })
+  assert.deepEqual(deleteTaskView(views, 'v1'), [])
 })
 
 test('recurring deadlines roll forward and clamp monthly dates to month end', () => {
