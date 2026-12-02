@@ -24,6 +24,10 @@ export function taskDeadlineState(value, today = dateOffset(0)) {
   return value <= horizon ? 'upcoming' : 'scheduled'
 }
 
+export function projectTargetDateInputError(value) {
+  return value === '' || isCalendarDate(value) ? '' : 'Choose a valid project target date or clear it.'
+}
+
 export function dueDateLabel(value, base = new Date()) {
   if (!isCalendarDate(value)) return 'No deadline'
   if (value === dateOffset(0, base)) return 'Today'
@@ -218,6 +222,7 @@ export function duplicateProject(projects, projectName, name) {
 export function saveProjectRecord(projects, fields, editingName = null, color = 'violet') {
   const name = typeof fields?.name === 'string' ? fields.name.trim().slice(0, 50) : ''
   if (!name) throw new Error('Project name is required')
+  if (projectTargetDateInputError(fields.targetDate ?? '')) throw new Error('Project target date must be a valid calendar date')
   if (projects.some(item => item.name.toLowerCase() === name.toLowerCase() && item.name !== editingName)) throw new Error('A project with that name already exists')
   const existing = editingName ? projects.find(item => item.name === editingName) : null
   if (editingName && !existing) throw new Error('Project no longer exists')

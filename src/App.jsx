@@ -8,7 +8,7 @@ import {
   Pencil, Repeat, Search, Settings, SlidersHorizontal, Sparkles, Sun, Target, Timer, TrendingUp, Trash2,
   X, Zap, Link2, ListChecks, MessageSquare, Paperclip,
 } from 'lucide-react'
-import { taskDeadlineState } from './lib/productivity.js'
+import { projectTargetDateInputError, taskDeadlineState } from './lib/productivity.js'
 import { taskDeadlineInputError } from './lib/productivity.js'
 
 const initialTasks = [
@@ -186,6 +186,8 @@ function App() {
   const saveProject = fields => {
     const name = fields.name.trim()
     if (!name) { setNotice('Add a project name first'); return }
+    const targetDateError = projectTargetDateInputError(fields.targetDate ?? '')
+    if (targetDateError) { setNotice(targetDateError); return }
     if (workspace.projects.some(item => item.name.toLowerCase() === name.toLowerCase() && item.name !== projectDialog?.name)) { setNotice('A project with that name already exists'); return }
     setWorkspace(value => {
       const color = ['violet', 'mint', 'amber'][value.projects.length % 3]

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
-import { isCalendarDate, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
+import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -430,6 +430,13 @@ test('project creation and editing reject duplicate names and preserve project d
   assert.equal(edited[0].initials, 'AT')
   assert.equal(edited[0].milestones[0].done, true)
   assert.throws(() => saveProjectRecord([...edited, { name: 'Atlas' }], { name: 'atlas' }), /already exists/)
+})
+
+test('project target dates reject impossible dates while allowing empty targets', () => {
+  assert.equal(projectTargetDateInputError(''), '')
+  assert.equal(projectTargetDateInputError('2028-02-29'), '')
+  assert.match(projectTargetDateInputError('2026-02-30'), /valid project target date/)
+  assert.throws(() => saveProjectRecord([], { name: 'Invalid target', targetDate: '2026-02-30' }), /valid calendar date/)
 })
 
 test('project save rejects blank names and stale edits without changing existing records', () => {
