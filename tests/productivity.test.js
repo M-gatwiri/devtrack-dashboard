@@ -320,6 +320,16 @@ test('recurring completion skips missed dates and advances the occurrence index'
   assert.equal(completed[1].recurrenceIndex, 8)
 })
 
+test('recurring generation avoids ID collisions and duplicate scheduled dates', () => {
+  const task = { id: 'series', title: 'Daily check', dueDate: '2026-12-01', recurrence: 'Daily', done: false }
+  const collision = toggleTaskCompletion([task, { id: 'series-fixed', title: 'Existing' }], 'series', { base: referenceDate, idFactory: () => 'fixed' })
+  assert.equal(collision[2].id, 'series-fixed-repeat-1')
+  const pending = { id: 'already-next', repeatGroupId: 'series', dueDate: '2026-12-02', done: false }
+  const deduplicated = toggleTaskCompletion([{ ...task, repeatGroupId: 'series' }, pending], 'series', { base: referenceDate })
+  assert.equal(deduplicated.length, 2)
+  assert.equal(deduplicated[0].done, true)
+})
+
 test('recurring deadlines recover from invalid source dates', () => {
   assert.equal(nextRecurringDate('2026-02-30', 'Daily', referenceDate), '2026-12-02')
   assert.equal(nextRecurringDate('', 'Weekly', referenceDate), '2026-12-08')

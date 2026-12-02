@@ -749,7 +749,13 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
   if (selected.recurrence === 'Never') return tasks.map(task => task.id === taskId ? completed : task)
   const occurrence = nextRecurringOccurrence(selected, base)
   if (!occurrence) return tasks.map(task => task.id === taskId ? completed : task)
-  const next = { ...selected, id: `${group}-${idFactory()}`, repeatGroupId: group, dueDate: occurrence.dueDate, due: dueDateLabel(occurrence.dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [], recurrenceIndex: occurrence.recurrenceIndex }
+  const existingOccurrence = tasks.some(task => String(task.id) !== String(selected.id) && String(task.repeatGroupId) === String(group) && !task.done && task.dueDate === occurrence.dueDate)
+  if (existingOccurrence) return tasks.map(task => task.id === taskId ? completed : task)
+  const idBase = `${group}-${idFactory()}`
+  let id = idBase
+  let suffix = 1
+  while (tasks.some(task => String(task.id) === String(id))) id = `${idBase}-repeat-${suffix++}`
+  const next = { ...selected, id, repeatGroupId: group, dueDate: occurrence.dueDate, due: dueDateLabel(occurrence.dueDate, base), status: 'Todo', done: false, completedAt: undefined, subtasks: normalizeSubtasks(selected.subtasks).map(item => ({ ...item, done: false })), comments: [], recurrenceIndex: occurrence.recurrenceIndex }
   return [...tasks.map(task => task.id === taskId ? completed : task), next]
 }
 
