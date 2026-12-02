@@ -341,6 +341,21 @@ export function tasksToCsv(tasks) {
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
+export function projectsToCsv(projects, tasks) {
+  const quote = value => {
+    const text = String(value ?? '')
+    const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+    return `"${safeText.replaceAll('"', '""')}"`
+  }
+  const rows = [['Project', 'Tag', 'Target date', 'Health', 'Progress percent', 'Tasks', 'Completed tasks', 'Overdue tasks', 'Milestones', 'Completed milestones'], ...projects.map(project => {
+    const report = projectTaskReport(project, tasks)
+    const health = projectHealth(project, tasks)
+    const milestones = milestoneProgress(project.milestones)
+    return [project.name, project.tag, project.targetDate, health.health, health.progress, report.totalTasks, report.completedTasks, report.overdueTasks, milestones.total, milestones.completed]
+  })]
+  return rows.map(row => row.map(quote).join(',')).join('\r\n')
+}
+
 export function restoreWorkspaceData(data) {
   if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.projects)) throw new Error('Backup must include tasks and projects')
   if (data.tasks.some(task => !task || typeof task.title !== 'string' || !task.title.trim())) throw new Error('Backup contains an invalid task')
