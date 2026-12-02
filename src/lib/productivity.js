@@ -48,7 +48,7 @@ export function normalizeTasks(tasks, base = new Date()) {
     const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
-      ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), recurrence: task.recurrence || 'Never', status, done: status === 'Done',
+      ...task, dueDate, due: dueDateLabel(dueDate, base), category: task.category || 'General', tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: task.recurrence || 'Never', status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
       completedAt: isCalendarDate(task.completedAt) ? task.completedAt : undefined,
@@ -286,7 +286,7 @@ export function tasksToCsv(tasks) {
     const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
     return `"${safeText.replaceAll('"', '""')}"`
   }
-  const rows = [['Title', 'Project', 'Status', 'Priority', 'Category', 'Tags', 'Estimated minutes', 'Actual minutes', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.status, task.priority, task.category, (task.tags || []).join(', '), task.estimatedMinutes, task.actualMinutes, (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
+  const rows = [['Title', 'Project', 'Assignee', 'Status', 'Priority', 'Category', 'Tags', 'Estimated minutes', 'Actual minutes', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.assignee, task.status, task.priority, task.category, (task.tags || []).join(', '), task.estimatedMinutes, task.actualMinutes, (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
@@ -490,7 +490,7 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
   const filtered = tasks.filter(task => {
     if (Boolean(task.archivedAt) !== archived) return false
-    const matchesSearch = !search || `${task.title} ${task.project} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')} ${task.notes || ''} ${(task.links || []).join(' ')} ${(task.comments || []).map(item => item.text).join(' ')}`.toLowerCase().includes(search)
+    const matchesSearch = !search || `${task.title} ${task.project} ${task.assignee || ''} ${task.priority} ${task.category || ''} ${(task.tags || []).join(' ')} ${task.notes || ''} ${(task.links || []).join(' ')} ${(task.comments || []).map(item => item.text).join(' ')}`.toLowerCase().includes(search)
     const matchesPriority = priority === 'All priorities' || task.priority === priority
     const matchesCategory = category === 'All categories' || task.category === category
     const matchesTag = tag === 'All tags' || (task.tags || []).includes(tag)

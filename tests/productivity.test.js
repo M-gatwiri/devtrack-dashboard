@@ -122,6 +122,14 @@ test('task tags are trimmed, de-duplicated, and limited to six safe labels', () 
   assert.deepEqual(normalizeTasks([{ id: 4 }], referenceDate)[0].tags, [])
 })
 
+test('task ownership is normalized, searchable, and included in exports', () => {
+  const tasks = normalizeTasks([{ id: 1, title: 'Review API', project: 'Atlas', assignee: '  Alex Morgan  ' }, { id: 2, title: 'Write docs', assignee: 'x'.repeat(70) }], referenceDate)
+  assert.equal(tasks[0].assignee, 'Alex Morgan')
+  assert.equal(tasks[1].assignee.length, 60)
+  assert.deepEqual(filterTasks(tasks, { query: 'alex morgan' }, referenceDate).map(task => task.id), [1])
+  assert.match(tasksToCsv(tasks), /"Review API","Atlas","Alex Morgan"/)
+})
+
 test('recurring deadlines roll forward and clamp monthly dates to month end', () => {
   assert.equal(nextRecurringDate('2026-12-01', 'Daily', referenceDate), '2026-12-02')
   assert.equal(nextRecurringDate('2026-12-01', 'Weekly', referenceDate), '2026-12-08')
