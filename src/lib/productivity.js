@@ -434,6 +434,7 @@ export function restoreWorkspaceData(data) {
       overdue: data.notifications?.overdue !== false,
       upcoming: data.notifications?.upcoming === true,
     },
+    notificationHistory: mergeNotificationHistory([], Array.isArray(data.notificationHistory) ? data.notificationHistory : []),
     dashboard: {
       compact: data.dashboard?.compact === true,
       order: normalizeDashboardOrder(data.dashboard?.order),

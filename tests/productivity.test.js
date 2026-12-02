@@ -25,6 +25,17 @@ test('notification history deduplicates by ID, preserves read state and can mark
   assert.equal(mergeNotificationHistory([], [{ id: 'bad', taskTitle: 'Bad', dueDate: '2026-02-30' }]).length, 0)
 })
 
+test('workspace restore preserves valid notification history and discards malformed records', () => {
+  const restored = restoreWorkspaceData({
+    tasks: [], projects: [],
+    notificationHistory: [
+      { id: 'deadline:1:2026-12-01', taskTitle: 'Ship', dueDate: '2026-12-01', read: true },
+      { id: 'invalid', taskTitle: 'Bad date', dueDate: '2026-02-30' },
+    ],
+  })
+  assert.deepEqual(restored.notificationHistory.map(item => [item.taskTitle, item.read]), [['Ship', true]])
+})
+
 test('date offsets cross month boundaries using local calendar days', () => {
   assert.equal(dateOffset(0, referenceDate), '2026-12-01')
   assert.equal(dateOffset(1, referenceDate), '2026-12-02')
