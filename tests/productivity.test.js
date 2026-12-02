@@ -515,7 +515,16 @@ test('backup merge remaps duplicate task ids and keeps imported project links di
   assert.equal(merged.data.tasks.length, 2)
   assert.notEqual(merged.data.tasks[0].id, merged.data.tasks[1].id)
   assert.equal(merged.data.tasks[1].project, 'App (imported 2)')
-  assert.deepEqual(merged.summary, { tasksAdded: 1, projectsAdded: 1, taskIdsRemapped: 1, duplicateProjectsRenamed: 1 })
+  assert.deepEqual(merged.summary, { tasksAdded: 1, projectsAdded: 1, taskIdsRemapped: 1, duplicateProjectsRenamed: 1, focusSessionsAdded: 0, focusSessionsSkipped: 0 })
+})
+
+test('backup merge skips focus sessions already present by id or date and duration', () => {
+  const current = { tasks: [], projects: [], focusSessions: [{ id: 1, date: '2026-12-01', minutes: 25 }, { date: '2026-11-30', minutes: 30 }] }
+  const incoming = { tasks: [], projects: [], focusSessions: [{ id: 1, date: '2026-12-01', minutes: 25 }, { id: 2, date: '2026-12-01', minutes: 25 }, { date: '2026-11-30', minutes: 30 }] }
+  const merged = mergeWorkspaceData(current, incoming)
+  assert.equal(merged.data.focusSessions.length, 3)
+  assert.equal(merged.summary.focusSessionsAdded, 1)
+  assert.equal(merged.summary.focusSessionsSkipped, 2)
 })
 
 test('dashboard widget ordering can be changed without losing widgets', () => {
