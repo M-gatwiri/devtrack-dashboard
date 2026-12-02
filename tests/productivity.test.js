@@ -60,6 +60,12 @@ test('task normalization drops malformed and impossible deadline dates', () => {
   assert.equal(dueDateLabel('2026-02-30', referenceDate), 'No deadline')
 })
 
+test('task normalization clears malformed completion dates but keeps valid history', () => {
+  const tasks = normalizeTasks([{ id: 1, title: 'Malformed', completedAt: '2026-02-30' }, { id: 2, title: 'Valid', completedAt: '2026-12-01' }], referenceDate)
+  assert.equal(tasks[0].completedAt, undefined)
+  assert.equal(tasks[1].completedAt, '2026-12-01')
+})
+
 test('streak counts consecutive completed days and allows activity through yesterday', () => {
   assert.equal(calculateStreak([
     { completedAt: '2026-12-01' },
