@@ -25,11 +25,12 @@ export function taskDeadlineState(value, today = dateOffset(0)) {
 }
 
 export function buildDeadlineNotifications(tasks, preferences = {}, today = dateOffset(0)) {
+  const horizonDays = Math.max(1, Math.min(14, Number(preferences.upcomingDays) || 3))
   return tasks.filter(task => {
     if (task.done || task.archivedAt || !isCalendarDate(task.dueDate)) return false
     return (task.dueDate < today && preferences.overdue !== false)
       || (task.dueDate === today && preferences.deadlines !== false)
-      || (task.dueDate > today && task.dueDate <= dateOffset(3, new Date(`${today}T12:00:00`)) && preferences.upcoming === true)
+      || (task.dueDate > today && task.dueDate <= dateOffset(horizonDays, new Date(`${today}T12:00:00`)) && preferences.upcoming === true)
   }).map(task => ({
     id: `deadline:${task.id}:${task.dueDate}`,
     taskId: task.id,
@@ -39,6 +40,18 @@ export function buildDeadlineNotifications(tasks, preferences = {}, today = date
     dueDate: task.dueDate,
     read: false,
   })).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+}
+
+export function normalizeNotificationPreferences(value = {}) {
+  const days = Number(value.upcomingDays)
+  return {
+    taskChanges: value.taskChanges !== false,
+    focusSessions: value.focusSessions !== false,
+    deadlines: value.deadlines !== false,
+    overdue: value.overdue !== false,
+    upcoming: value.upcoming === true,
+    upcomingDays: Number.isFinite(days) ? Math.max(1, Math.min(14, Math.floor(days))) : 3,
+  }
 }
 
 export function mergeNotificationHistory(history = [], incoming = []) {
@@ -441,13 +454,7 @@ export function restoreWorkspaceData(data) {
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',
     goals: { tasks: clampGoal(data.goals?.tasks, 3, 1, 20), focusMinutes: clampGoal(data.goals?.focusMinutes, 60, 15, 480) },
-    notifications: {
-      taskChanges: data.notifications?.taskChanges !== false,
-      focusSessions: data.notifications?.focusSessions !== false,
-      deadlines: data.notifications?.deadlines !== false,
-      overdue: data.notifications?.overdue !== false,
-      upcoming: data.notifications?.upcoming === true,
-    },
+    notifications: normalizeNotificationPreferences(data.notifications),
     notificationHistory: mergeNotificationHistory([], Array.isArray(data.notificationHistory) ? data.notificationHistory : []),
     dashboard: {
       compact: data.dashboard?.compact === true,

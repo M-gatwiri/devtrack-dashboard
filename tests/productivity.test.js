@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -15,6 +15,13 @@ test('deadline notifications honor preferences and exclude completed or archived
   ]
   assert.deepEqual(buildDeadlineNotifications(tasks, { overdue: true, deadlines: true, upcoming: false }, '2026-12-01').map(item => item.taskTitle), ['Late', 'Today'])
   assert.deepEqual(buildDeadlineNotifications(tasks, { overdue: false, deadlines: false, upcoming: true }, '2026-12-01').map(item => item.taskTitle), ['Soon'])
+})
+
+test('notification preferences normalize upcoming reminder horizon and apply it to candidates', () => {
+  const preferences = normalizeNotificationPreferences({ upcoming: true, upcomingDays: 6.8 })
+  assert.equal(preferences.upcomingDays, 6)
+  assert.deepEqual(buildDeadlineNotifications([{ id: 1, title: 'Later', dueDate: '2026-12-06' }], preferences, '2026-12-01').map(item => item.taskTitle), ['Later'])
+  assert.equal(normalizeNotificationPreferences({ upcomingDays: 99 }).upcomingDays, 14)
 })
 
 test('notification history deduplicates by ID, preserves read state and can mark selected items', () => {
