@@ -468,6 +468,13 @@ test('project save rejects blank names and stale edits without changing existing
   assert.deepEqual(projects, [{ name: 'Atlas', color: 'violet' }])
 })
 
+test('task record save rejects impossible deadlines without mutating existing tasks', () => {
+  const tasks = [{ id: 1, title: 'Keep date', dueDate: '2026-12-02' }]
+  assert.throws(() => saveTaskRecord(tasks, { title: 'Bad deadline', dueDate: '2026-02-30' }), /valid calendar date/)
+  assert.throws(() => saveTaskRecord(tasks, { title: 'Edit invalid', dueDate: '2026-02-30' }, 1), /valid calendar date/)
+  assert.deepEqual(tasks, [{ id: 1, title: 'Keep date', dueDate: '2026-12-02' }])
+})
+
 test('task time form validation accepts empty and bounded whole minutes only', () => {
   assert.equal(taskTimeInputError('', 'Estimate'), '')
   assert.equal(taskTimeInputError('0', 'Estimate'), '')

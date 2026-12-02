@@ -196,6 +196,7 @@ export function deleteTasks(tasks, taskIds) {
 export function saveTaskRecord(tasks, task, editingId = null, idFactory = Date.now) {
   const title = typeof task?.title === 'string' ? task.title.trim() : ''
   if (!title) throw new Error('Task title is required')
+  if (taskDeadlineInputError(task?.dueDate ?? '')) throw new Error('Task due date must be a valid calendar date')
   if (editingId !== null && editingId !== undefined) {
     const index = tasks.findIndex(item => String(item.id) === String(editingId))
     if (index < 0) throw new Error('Task no longer exists')
