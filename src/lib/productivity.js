@@ -372,7 +372,8 @@ export function normalizeTaskTags(value) {
 
 export function nextRecurringDate(value, recurrence, base = new Date()) {
   if (!['Daily', 'Weekly', 'Monthly'].includes(recurrence)) return value || ''
-  const date = new Date(`${value || dateOffset(0, base)}T12:00:00`)
+  const sourceDate = isCalendarDate(value) ? value : dateOffset(0, base)
+  const date = new Date(`${sourceDate}T12:00:00`)
   const day = date.getDate()
   if (recurrence === 'Daily') date.setDate(day + 1)
   if (recurrence === 'Weekly') date.setDate(day + 7)

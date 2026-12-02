@@ -108,6 +108,11 @@ test('recurring deadlines roll forward and clamp monthly dates to month end', ()
   assert.equal(nextRecurringDate('', 'Never', referenceDate), '')
 })
 
+test('recurring deadlines recover from invalid source dates', () => {
+  assert.equal(nextRecurringDate('2026-02-30', 'Daily', referenceDate), '2026-12-02')
+  assert.equal(nextRecurringDate('', 'Weekly', referenceDate), '2026-12-08')
+})
+
 test('completing a recurring task schedules one next occurrence and undo removes it', () => {
   const source = [{ id: 7, title: 'Review inbox', dueDate: '2026-12-01', due: 'Today', recurrence: 'Daily', done: false, tags: ['work'], subtasks: [{ id: 's1', text: 'Check notes', done: false }] }]
   const completed = toggleTaskCompletion(source, 7, { base: referenceDate, idFactory: () => 42 })
