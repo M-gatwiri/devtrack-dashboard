@@ -436,12 +436,15 @@ export function mergeWorkspaceData(current, incoming) {
     taskIds.add(String(id))
     tasks.push({ ...task, id, project: projectMap.get(task.project) || task.project })
   }
-  const activity = [...existing.activity, ...imported.activity].slice(-100)
+  const activityKey = item => `${item.id ?? ''}:${item.timestamp || item.date}:${item.kind}:${item.title}`
+  const activityIds = new Set(existing.activity.map(activityKey))
+  const newActivity = imported.activity.filter(item => { const key = activityKey(item); if (activityIds.has(key)) return false; activityIds.add(key); return true })
+  const activity = [...existing.activity, ...newActivity].slice(-100)
   const sessionKey = session => session.id != null ? `id:${session.id}` : `${session.date}:${session.minutes}`
   const sessionIds = new Set(existing.focusSessions.map(sessionKey))
   const newSessions = imported.focusSessions.filter(session => { const key = sessionKey(session); if (sessionIds.has(key)) return false; sessionIds.add(key); return true })
   const focusSessions = [...existing.focusSessions, ...newSessions].slice(-1000)
-  return { data: { ...existing, tasks, projects, activity, focusSessions }, summary: { tasksAdded: imported.tasks.length, projectsAdded: imported.projects.length, taskIdsRemapped: remapped, duplicateProjectsRenamed: projectMap.size, focusSessionsAdded: newSessions.length, focusSessionsSkipped: imported.focusSessions.length - newSessions.length } }
+  return { data: { ...existing, tasks, projects, activity, focusSessions }, summary: { tasksAdded: imported.tasks.length, projectsAdded: imported.projects.length, taskIdsRemapped: remapped, duplicateProjectsRenamed: projectMap.size, activityAdded: newActivity.length, activitySkipped: imported.activity.length - newActivity.length, focusSessionsAdded: newSessions.length, focusSessionsSkipped: imported.focusSessions.length - newSessions.length } }
 }
 
 function clampGoal(value, fallback, min, max) {
