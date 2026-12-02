@@ -394,6 +394,13 @@ test('project creation and editing reject duplicate names and preserve project d
   assert.throws(() => saveProjectRecord([...edited, { name: 'Atlas' }], { name: 'atlas' }), /already exists/)
 })
 
+test('project save rejects blank names and stale edits without changing existing records', () => {
+  const projects = [{ name: 'Atlas', color: 'violet' }]
+  assert.throws(() => saveProjectRecord(projects, { name: '  ' }), /name is required/)
+  assert.throws(() => saveProjectRecord(projects, { name: 'Atlas Web' }, 'Missing'), /no longer exists/)
+  assert.deepEqual(projects, [{ name: 'Atlas', color: 'violet' }])
+})
+
 test('calendar navigation shifts by day, week, and month and handles month boundaries', () => {
   assert.equal(shiftCalendarDate('2026-12-31', 'Day', 1), '2027-01-01')
   assert.equal(shiftCalendarDate('2026-12-31', 'Week', 1), '2027-01-07')
