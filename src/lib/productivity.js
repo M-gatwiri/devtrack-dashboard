@@ -328,7 +328,7 @@ export function canCompleteTask(task, tasks) {
   const byId = new Map(tasks.map(item => [String(item.id), item]))
   const dependenciesDone = (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
   const checklistDone = (task.subtasks || []).every(item => item.done)
-  const childTasksDone = tasks.filter(item => String(item.parentTaskId) === String(task.id)).every(item => item.done)
+  const childTasksDone = tasks.filter(item => !item.archivedAt && String(item.parentTaskId) === String(task.id)).every(item => item.done)
   return dependenciesDone && checklistDone && childTasksDone
 }
 
@@ -385,7 +385,11 @@ export function wouldCreateDependencyCycle(tasks, taskId, dependencyId) {
 }
 
 export function archiveTask(tasks, taskId, date = dateOffset(0)) {
-  return tasks.map(task => task.id === taskId ? { ...task, archivedAt: date } : task)
+  return tasks.map(task => {
+    if (String(task.id) === String(taskId)) return { ...task, archivedAt: date }
+    if (String(task.parentTaskId) === String(taskId)) return { ...task, parentTaskId: '' }
+    return task
+  })
 }
 
 export function restoreTask(tasks, taskId) {
@@ -394,7 +398,7 @@ export function restoreTask(tasks, taskId) {
 
 export function deleteTasks(tasks, taskIds) {
   const removed = new Set(taskIds.map(String))
-  return tasks.filter(task => !removed.has(String(task.id))).map(task => ({ ...task, dependencies: (task.dependencies || []).filter(id => !removed.has(String(id))) }))
+  return tasks.filter(task => !removed.has(String(task.id))).map(task => ({ ...task, parentTaskId: removed.has(String(task.parentTaskId)) ? '' : (task.parentTaskId ?? ''), dependencies: (task.dependencies || []).filter(id => !removed.has(String(id))) }))
 }
 
 export function saveTaskRecord(tasks, task, editingId = null, idFactory = Date.now) {

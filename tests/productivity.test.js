@@ -541,6 +541,16 @@ test('incomplete checklist items block completion and are removed cleanly with t
   assert.deepEqual(updated.map(item => item.dependencies || []), [[], [2]])
 })
 
+test('archiving or deleting a parent safely releases surviving child tasks', () => {
+  const tasks = [{ id: 'parent', done: false }, { id: 'child', parentTaskId: 'parent', done: false }]
+  assert.equal(canCompleteTask(tasks[0], tasks), false)
+  const archived = archiveTask(tasks, 'parent', '2026-12-01')
+  assert.equal(archived[1].parentTaskId, '')
+  assert.equal(canCompleteTask(archived[0], archived), true)
+  const deleted = deleteTasks(tasks, ['parent'])
+  assert.equal(deleted[0].parentTaskId, '')
+})
+
 test('workspace settings clamp custom timer lengths and persist widget preferences', () => {
   const restored = restoreWorkspaceData({ tasks: [], projects: [], focusMinutes: 7, dashboard: { compact: true, widgets: { activity: false, focus: true } } })
   assert.equal(restored.focusMinutes, 7)
