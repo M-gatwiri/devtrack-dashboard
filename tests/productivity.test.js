@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { isCalendarDate, taskDeadlineInputError } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -15,6 +16,16 @@ test('deadline labels describe today, tomorrow, and dated deadlines', () => {
   assert.equal(dueDateLabel('2026-12-02', referenceDate), 'Tomorrow')
   assert.equal(dueDateLabel('2026-12-05', referenceDate), 'Dec 05')
   assert.equal(dueDateLabel('', referenceDate), 'No deadline')
+})
+
+test('task deadline validation accepts empty and real calendar dates only', () => {
+  assert.equal(isCalendarDate('2028-02-29'), true)
+  assert.equal(isCalendarDate('2026-02-29'), false)
+  assert.equal(isCalendarDate('2026-13-01'), false)
+  assert.equal(taskDeadlineInputError(''), '')
+  assert.equal(taskDeadlineInputError('2026-12-02'), '')
+  assert.equal(taskDeadlineInputError('12/02/2026'), 'Choose a valid calendar date or clear the deadline.')
+  assert.equal(taskDeadlineInputError('2026-02-30'), 'Choose a valid calendar date or clear the deadline.')
 })
 
 test('legacy task deadlines migrate to date values without losing task fields', () => {

@@ -8,6 +8,7 @@ import {
   Pencil, Repeat, Search, Settings, SlidersHorizontal, Sparkles, Sun, Target, Timer, TrendingUp, Trash2,
   X, Zap, Link2, ListChecks, MessageSquare, Paperclip,
 } from 'lucide-react'
+import { taskDeadlineInputError } from './lib/productivity.js'
 
 const initialTasks = [
   { id: 1, title: 'Ship the new onboarding flow', project: 'Orbit Design System', color: 'violet', dueDate: dateOffset(0), priority: 'High', done: false },
@@ -559,6 +560,8 @@ function AddTaskDialog({ task, initialDueDate, projects, tasks, onClose, onSave 
   const save = event => {
     event.preventDefault()
     if (!title.trim()) { setError('Enter a task name.'); return }
+    const deadlineError = taskDeadlineInputError(dueDate)
+    if (deadlineError) { setError(deadlineError); return }
     const timeError = taskTimeInputError(estimatedMinutes, 'Estimated time') || taskTimeInputError(actualMinutes, 'Actual time')
     if (timeError) { setError(timeError); return }
     const rawLinks = links.split('\n').map(value => value.trim()).filter(Boolean)
