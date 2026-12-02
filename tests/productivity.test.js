@@ -1,9 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskTemplate, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, memberWorkloadReport, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeNotificationPreferences, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskParents, normalizeTaskTags, normalizeTaskTemplates, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectWorkloadReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskTemplate, saveTaskView, setTaskParent, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, subtaskProgress, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle, wouldCreateParentCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
+
+test('parent task relationships reject cycles, normalize dangling links, and derive child progress', () => {
+  const tasks = [{ id: 1, title: 'Release' }, { id: 2, title: 'Build', done: true }, { id: 3, title: 'Review' }]
+  const linked = setTaskParent(tasks, 2, 1)
+  const nested = setTaskParent(linked, 3, 1)
+  assert.equal(wouldCreateParentCycle(nested, 1, 2), true)
+  assert.throws(() => setTaskParent(nested, 1, 2), /own parent or ancestor/)
+  assert.deepEqual(subtaskProgress(nested, 1), { completed: 1, total: 2, percent: 50 })
+  assert.equal(normalizeTaskParents([{ id: 1, parentTaskId: 99 }])[0].parentTaskId, '')
+  assert.deepEqual(normalizeTasks([{ id: 1, parentTaskId: 2 }, { id: 2, parentTaskId: 1 }]).map(task => task.parentTaskId), ['', ''])
+})
 
 test('deadline notifications honor preferences and exclude completed or archived tasks', () => {
   const tasks = [

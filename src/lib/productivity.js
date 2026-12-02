@@ -94,19 +94,21 @@ export function shiftCalendarDate(value, view, amount) {
 }
 
 export function normalizeTasks(tasks, base = new Date()) {
-  return tasks.map(task => {
+  const normalized = tasks.map(task => {
     const dueDate = isCalendarDate(task.dueDate) ? task.dueDate : task.dueDate ? '' : (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
     const status = task.status || (task.done ? 'Done' : 'Todo')
     return {
       ...task, dueDate, due: dueDateLabel(dueDate, base), category: normalizeTaskCategory(task.category), tags: normalizeTaskTags(task.tags), assignee: typeof task.assignee === 'string' ? task.assignee.trim().slice(0, 60) : '', recurrence: task.recurrence || 'Never', status, done: status === 'Done',
       subtasks: normalizeSubtasks(task.subtasks), estimatedMinutes: clampGoal(task.estimatedMinutes, 0, 0, 100000), actualMinutes: clampGoal(task.actualMinutes, 0, 0, 100000), notes: typeof task.notes === 'string' ? task.notes.slice(0, 5000) : '',
       links: normalizeTaskLinks(task.links), dependencies: Array.isArray(task.dependencies) ? [...new Set(task.dependencies.filter(id => String(id) !== String(task.id) && (typeof id === 'string' || Number.isFinite(id))))] : [],
+      parentTaskId: task.parentTaskId === task.id ? '' : (typeof task.parentTaskId === 'string' || Number.isFinite(task.parentTaskId) ? task.parentTaskId : ''),
       completedAt: isCalendarDate(task.completedAt) ? task.completedAt : undefined,
       archivedAt: isCalendarDate(task.archivedAt) ? task.archivedAt : '',
       comments: Array.isArray(task.comments) ? task.comments.filter(item => item && typeof item.text === 'string').slice(-50).map(item => ({ id: item.id ?? Date.now(), text: item.text.slice(0, 1000), date: typeof item.date === 'string' ? item.date : '' })) : [],
       attachments: Array.isArray(task.attachments) ? task.attachments.filter(file => file && typeof file.name === 'string' && typeof file.data === 'string' && /^data:[^;,]+;base64,[a-z\d+/]+=*$/i.test(file.data) && file.data.length <= 430000).slice(0, 10).map(file => ({ name: file.name.slice(0, 120), type: typeof file.type === 'string' ? file.type.slice(0, 120) : '', size: Number.isFinite(file.size) ? file.size : 0, data: file.data })) : [],
     }
   })
+  return normalizeTaskParents(normalized)
 }
 
 export function normalizeProjectStatuses(value) {
@@ -326,7 +328,46 @@ export function canCompleteTask(task, tasks) {
   const byId = new Map(tasks.map(item => [String(item.id), item]))
   const dependenciesDone = (task.dependencies || []).every(id => byId.get(String(id))?.done === true)
   const checklistDone = (task.subtasks || []).every(item => item.done)
-  return dependenciesDone && checklistDone
+  const childTasksDone = tasks.filter(item => String(item.parentTaskId) === String(task.id)).every(item => item.done)
+  return dependenciesDone && checklistDone && childTasksDone
+}
+
+export function wouldCreateParentCycle(tasks, taskId, parentTaskId) {
+  if (parentTaskId == null || parentTaskId === '') return false
+  const byId = new Map(tasks.map(task => [String(task.id), task]))
+  let current = String(parentTaskId)
+  const visited = new Set()
+  while (current && !visited.has(current)) {
+    if (current === String(taskId)) return true
+    visited.add(current)
+    current = String(byId.get(current)?.parentTaskId || '')
+  }
+  return false
+}
+
+export function normalizeTaskParents(tasks) {
+  const normalized = tasks.map(task => ({ ...task, parentTaskId: task.parentTaskId ?? '' }))
+  const ids = new Set(normalized.map(task => String(task.id)))
+  return normalized.map(task => {
+    const parentTaskId = task.parentTaskId
+    if (parentTaskId === '' || !ids.has(String(parentTaskId)) || String(parentTaskId) === String(task.id) || wouldCreateParentCycle(normalized, task.id, parentTaskId)) return { ...task, parentTaskId: '' }
+    return task
+  })
+}
+
+export function setTaskParent(tasks, taskId, parentTaskId) {
+  const child = tasks.find(task => String(task.id) === String(taskId))
+  if (!child) throw new Error('Task no longer exists')
+  if (parentTaskId == null || parentTaskId === '') return tasks.map(task => String(task.id) === String(taskId) ? { ...task, parentTaskId: '' } : task)
+  if (!tasks.some(task => String(task.id) === String(parentTaskId))) throw new Error('Choose a parent task that exists in this workspace')
+  if (wouldCreateParentCycle(tasks, taskId, parentTaskId)) throw new Error('A task cannot become its own parent or ancestor')
+  return tasks.map(task => String(task.id) === String(taskId) ? { ...task, parentTaskId } : task)
+}
+
+export function subtaskProgress(tasks, parentTaskId) {
+  const children = tasks.filter(task => String(task.parentTaskId) === String(parentTaskId))
+  const completed = children.filter(task => task.done).length
+  return { completed, total: children.length, percent: children.length ? Math.round(completed / children.length * 100) : 0 }
 }
 
 export function wouldCreateDependencyCycle(tasks, taskId, dependencyId) {
