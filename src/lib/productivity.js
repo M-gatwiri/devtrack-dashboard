@@ -24,6 +24,38 @@ export function taskDeadlineState(value, today = dateOffset(0)) {
   return value <= horizon ? 'upcoming' : 'scheduled'
 }
 
+export function buildDeadlineNotifications(tasks, preferences = {}, today = dateOffset(0)) {
+  return tasks.filter(task => {
+    if (task.done || task.archivedAt || !isCalendarDate(task.dueDate)) return false
+    return (task.dueDate < today && preferences.overdue !== false)
+      || (task.dueDate === today && preferences.deadlines !== false)
+      || (task.dueDate > today && task.dueDate <= dateOffset(3, new Date(`${today}T12:00:00`)) && preferences.upcoming === true)
+  }).map(task => ({
+    id: `deadline:${task.id}:${task.dueDate}`,
+    taskId: task.id,
+    title: task.dueDate < today ? 'Overdue' : task.dueDate === today ? 'Due today' : 'Upcoming',
+    taskTitle: task.title,
+    project: task.project || 'Personal',
+    dueDate: task.dueDate,
+    read: false,
+  })).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+}
+
+export function mergeNotificationHistory(history = [], incoming = []) {
+  const byId = new Map()
+  for (const item of [...history, ...incoming]) {
+    if (!item || typeof item.id !== 'string' || typeof item.taskTitle !== 'string' || !isCalendarDate(item.dueDate)) continue
+    const previous = byId.get(item.id)
+    byId.set(item.id, { ...item, read: previous?.read === true || item.read === true })
+  }
+  return [...byId.values()].slice(-100)
+}
+
+export function markNotificationsRead(history, ids) {
+  const selected = new Set(ids.map(String))
+  return history.map(item => selected.has(String(item.id)) ? { ...item, read: true } : item)
+}
+
 export function daysOverdue(value, today = dateOffset(0)) {
   if (!isCalendarDate(value) || !isCalendarDate(today) || value >= today) return 0
   return Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${value}T00:00:00Z`)) / 86400000)

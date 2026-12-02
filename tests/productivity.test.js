@@ -1,9 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, buildDeadlineNotifications, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, markNotificationsRead, mergeNotificationHistory, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
+
+test('deadline notifications honor preferences and exclude completed or archived tasks', () => {
+  const tasks = [
+    { id: 1, title: 'Late', project: 'Alpha', dueDate: '2026-11-30' },
+    { id: 2, title: 'Today', dueDate: '2026-12-01' },
+    { id: 3, title: 'Soon', dueDate: '2026-12-03' },
+    { id: 4, title: 'Done', dueDate: '2026-12-01', done: true },
+    { id: 5, title: 'Archived', dueDate: '2026-12-01', archivedAt: '2026-11-30' },
+  ]
+  assert.deepEqual(buildDeadlineNotifications(tasks, { overdue: true, deadlines: true, upcoming: false }, '2026-12-01').map(item => item.taskTitle), ['Late', 'Today'])
+  assert.deepEqual(buildDeadlineNotifications(tasks, { overdue: false, deadlines: false, upcoming: true }, '2026-12-01').map(item => item.taskTitle), ['Soon'])
+})
+
+test('notification history deduplicates by ID, preserves read state and can mark selected items', () => {
+  const history = mergeNotificationHistory([], [{ id: 'deadline:1:2026-12-01', taskTitle: 'Ship', dueDate: '2026-12-01' }])
+  const refreshed = mergeNotificationHistory(history, [{ id: 'deadline:1:2026-12-01', taskTitle: 'Ship updates', dueDate: '2026-12-01' }])
+  assert.equal(refreshed.length, 1)
+  assert.equal(markNotificationsRead(refreshed, ['deadline:1:2026-12-01'])[0].read, true)
+  assert.equal(mergeNotificationHistory([], [{ id: 'bad', taskTitle: 'Bad', dueDate: '2026-02-30' }]).length, 0)
+})
 
 test('date offsets cross month boundaries using local calendar days', () => {
   assert.equal(dateOffset(0, referenceDate), '2026-12-01')
