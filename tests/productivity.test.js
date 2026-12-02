@@ -473,6 +473,13 @@ test('task and project duplication creates independent clean copies', () => {
   assert.equal(duplicateProject(projects, 'Studio', 'studio').length, 1)
 })
 
+test('task duplication avoids generated ID collisions and accepts string-equivalent source IDs', () => {
+  const source = [{ id: 7, title: 'Ship' }, { id: 'copy-id', title: 'Existing' }]
+  const tasks = duplicateTask(source, '7', () => 'copy-id')
+  assert.equal(tasks[0].id, 'copy-id-copy-1')
+  assert.equal(new Set(tasks.map(task => String(task.id))).size, tasks.length)
+})
+
 test('dependency cycle detection prevents deadlocked task graphs', () => {
   const tasks = [{ id: 1, dependencies: [2] }, { id: 2, dependencies: [3] }, { id: 3, dependencies: [] }]
   assert.equal(wouldCreateDependencyCycle(tasks, 3, 1), true)

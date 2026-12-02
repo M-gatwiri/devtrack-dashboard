@@ -371,9 +371,13 @@ export function saveTaskRecord(tasks, task, editingId = null, idFactory = Date.n
 }
 
 export function duplicateTask(tasks, taskId, idFactory = Date.now) {
-  const task = tasks.find(item => item.id === taskId)
+  const task = tasks.find(item => String(item.id) === String(taskId))
   if (!task) return tasks
-  return [{ ...task, id: idFactory(), title: `${task.title} (copy)`, done: false, status: 'Todo', completedAt: undefined, archivedAt: '', repeatGroupId: undefined, dependencies: [], subtasks: normalizeSubtasks(task.subtasks).map(item => ({ ...item, id: `${item.id}-copy`, done: false })), comments: [], attachments: [] }, ...tasks]
+  const baseId = idFactory()
+  let id = baseId
+  let suffix = 1
+  while (tasks.some(item => String(item.id) === String(id))) id = `${baseId}-copy-${suffix++}`
+  return [{ ...task, id, title: `${task.title} (copy)`, done: false, status: 'Todo', completedAt: undefined, archivedAt: '', repeatGroupId: undefined, dependencies: [], subtasks: normalizeSubtasks(task.subtasks).map(item => ({ ...item, id: `${item.id}-copy`, done: false })), comments: [], attachments: [] }, ...tasks]
 }
 
 export function duplicateProject(projects, projectName, name) {
