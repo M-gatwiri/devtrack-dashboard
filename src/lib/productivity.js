@@ -140,6 +140,7 @@ export function normalizeSavedTaskViews(value) {
       category: typeof filters.category === 'string' ? filters.category.slice(0, 32) : 'All categories',
       tag: typeof filters.tag === 'string' ? filters.tag.slice(0, 24) : 'All tags',
       project: typeof filters.project === 'string' ? filters.project.slice(0, 50) : 'All projects',
+      assignee: typeof filters.assignee === 'string' ? filters.assignee.slice(0, 60) : 'All assignees',
       sort: TASK_VIEW_SORTS.includes(filters.sort) ? filters.sort : 'manual', archived: filters.archived === true,
     } }]
   })
@@ -518,7 +519,7 @@ export function weeklyCompletionReport(tasks, base = new Date()) {
   return { start, end, total, previous, change: total - previous, averagePerDay: Number((total / 7).toFixed(1)), days: counts }
 }
 
-export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', archived = false, sort = 'manual' } = {}, base = new Date()) {
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
@@ -529,13 +530,14 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
     const matchesCategory = category === 'All categories' || task.category === category
     const matchesTag = tag === 'All tags' || (task.tags || []).includes(tag)
     const matchesProject = project === 'All projects' || task.project === project
+    const matchesAssignee = assignee === 'All assignees' || task.assignee === assignee
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
       || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
       || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
       || (status === 'Completed' && task.done)
       || (status === 'Recently completed' && task.done && task.completedAt >= dateOffset(-6, base) && task.completedAt <= today)
-    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesStatus
+    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesStatus
   })
 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))

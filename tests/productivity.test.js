@@ -105,6 +105,11 @@ test('task filters combine status and priority without changing the source list'
   assert.equal(tasks.length, 4)
 })
 
+test('task filters can narrow by assignee alongside project and priority', () => {
+  const tasks = [{ id: 1, project: 'Atlas', assignee: 'Alex', priority: 'High' }, { id: 2, project: 'Atlas', assignee: 'Sam', priority: 'High' }, { id: 3, project: 'Nova', assignee: 'Alex', priority: 'Low' }]
+  assert.deepEqual(filterTasks(tasks, { assignee: 'Alex', project: 'Atlas', priority: 'High' }, referenceDate).map(task => task.id), [1])
+})
+
 test('task sorting supports priority and due date with unscheduled work last', () => {
   const tasks = [
     { id: 1, dueDate: '', priority: 'Low' },
@@ -136,7 +141,7 @@ test('saved task views validate names, normalize filters, and can be removed', (
   assert.equal(views[0].filters.category, 'Bug')
   assert.equal(views[0].filters.sort, 'dueDate')
   assert.throws(() => saveTaskView(views, ' OVERDUE BUGS ', {}), /already exists/)
-  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', sort: 'manual', archived: true })
+  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', assignee: 'All assignees', sort: 'manual', archived: true })
   assert.deepEqual(deleteTaskView(views, 'v1'), [])
 })
 
