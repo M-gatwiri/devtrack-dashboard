@@ -78,6 +78,7 @@ button, input { font: inherit; } button { color: inherit; cursor: pointer; } a {
 @media (max-width: 420px) { .search-box { width: min(112px,29vw); padding: 0 6px; justify-content: flex-start; border: 1px solid var(--border); background: var(--surface); }.search-box input { display: block; height: 100%; }.search-box input::placeholder { text-overflow: ellipsis; } }
 @media (max-width: 760px) { .menu-toggle { width: 40px; height: 40px; flex: none; } }
 @media (max-width: 760px) { .task-row-extra-actions .text-button { min-height: 32px; justify-content: center; } }
+@media (max-width: 760px) { .archived-task-row { flex-wrap: wrap; gap: 0 8px; }.archived-task-row > .task-row { flex-basis: 100%; }.archived-task-row > .text-button { min-height: 32px; margin-left: auto; } }
 @media (max-width: 760px) { .bulk-toolbar { flex-wrap: wrap; row-gap: 8px; } }
 @media (max-width: 420px) { .calendar-head { align-items: flex-start; flex-wrap: wrap; gap: 10px; } }
 @media (max-width: 420px) { .calendar-cell { padding: 4px; }.calendar-cell .calendar-day-select { width: 32px; height: 32px; } }
