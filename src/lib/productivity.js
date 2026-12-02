@@ -24,6 +24,11 @@ export function taskDeadlineState(value, today = dateOffset(0)) {
   return value <= horizon ? 'upcoming' : 'scheduled'
 }
 
+export function daysOverdue(value, today = dateOffset(0)) {
+  if (!isCalendarDate(value) || !isCalendarDate(today) || value >= today) return 0
+  return Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${value}T00:00:00Z`)) / 86400000)
+}
+
 export function projectTargetDateInputError(value) {
   return value === '' || isCalendarDate(value) ? '' : 'Choose a valid project target date or clear it.'
 }

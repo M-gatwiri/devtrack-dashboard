@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskCategory, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, projectTaskReport, projectsToCsv, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskMatchesSearch, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
-import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
+import { daysOverdue, isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -36,6 +36,13 @@ test('task deadline states distinguish overdue, today, upcoming, and later dates
   assert.equal(taskDeadlineState('2026-12-05', '2026-12-01'), 'scheduled')
   assert.equal(taskDeadlineState('', '2026-12-01'), 'none')
   assert.equal(taskDeadlineState('2026-02-30', '2026-12-01'), 'none')
+})
+
+test('overdue day counts handle month boundaries and ignore invalid or future dates', () => {
+  assert.equal(daysOverdue('2026-11-28', '2026-12-01'), 3)
+  assert.equal(daysOverdue('2026-12-01', '2026-12-01'), 0)
+  assert.equal(daysOverdue('2026-12-02', '2026-12-01'), 0)
+  assert.equal(daysOverdue('2026-02-30', '2026-12-01'), 0)
 })
 
 test('legacy task deadlines migrate to date values without losing task fields', () => {
