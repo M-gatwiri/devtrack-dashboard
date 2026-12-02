@@ -27,6 +27,8 @@ Create a production build with `npm run build` and preview it with `npm run prev
 - Per-project Kanban workflows with configurable middle stages, keyboard movement, drag-and-drop, and touch-friendly status controls.
 - Multiple isolated local workspaces with independent tasks, projects, timer history, preferences, and dashboard settings. Add a workspace with the plus button in the sidebar and switch from the workspace selector.
 - Global command palette for navigation, task/project creation, and theme changes (`Ctrl+K` or `Cmd+K`).
+- Workspace activity history for task completion, status changes, and project updates, capped to the latest 100 events.
+- A guided, step-by-step product tour available from Settings.
 - Pomodoro timer with preset or custom focus lengths and saved session history.
 - Daily productivity goals, streaks, light and dark themes, configurable dashboard widgets, and in-app notification preferences for task changes, overdue work, today's deadlines, upcoming deadlines, and focus sessions.
 - JSON workspace backup and restore, recovery snapshot for unreadable local workspace data, and spreadsheet-safe CSV task export.

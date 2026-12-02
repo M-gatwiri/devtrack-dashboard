@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, recordWorkspaceActivity, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -127,6 +127,16 @@ test('project workflow stages stay unique and can drive task board transitions',
   const tasks = [{ id: 1, status: 'Todo', done: false }]
   assert.equal(moveTaskStatus(tasks, 1, 'In review', { statuses })[0].status, 'In review')
   assert.equal(moveTaskStatus(tasks, 1, 'Unknown', { statuses })[0].status, 'Todo')
+})
+
+test('workspace activity is bounded, scoped in backups, and ignores malformed history', () => {
+  const entries = Array.from({ length: 105 }, (_, index) => ({ id: index, kind: 'Task updated', title: `Task ${index}`, date: '2026-12-01' }))
+  const tracked = recordWorkspaceActivity({ activity: entries.slice(0, 99) }, 'Task created', '  New task  ', '2026-12-01', 100)
+  assert.equal(tracked.activity.length, 100)
+  assert.deepEqual(tracked.activity.at(-1), { id: 100, kind: 'Task created', title: 'New task', date: '2026-12-01' })
+  const restored = restoreWorkspaceData({ tasks: [], projects: [], activity: [...entries, { kind: 'bad', title: 'bad', date: 'yesterday' }] })
+  assert.equal(restored.activity.length, 100)
+  assert.equal(restored.activity.at(-1).title, 'Task 104')
 })
 
 test('activity reports aggregate the selected weekly and monthly windows', () => {

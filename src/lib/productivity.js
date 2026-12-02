@@ -40,6 +40,11 @@ export function taskTimeReport(tasks) {
   return { trackedTasks: tracked.length, estimatedMinutes, actualMinutes, varianceMinutes: actualMinutes - estimatedMinutes, accuracyPercent }
 }
 
+export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now()) {
+  const entry = { id, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date }
+  return { ...workspace, activity: [...(Array.isArray(workspace.activity) ? workspace.activity : []), entry].slice(-100) }
+}
+
 export function normalizeSubtasks(value) {
   if (!Array.isArray(value)) return []
   return value.slice(0, 50).flatMap((item, index) => {
@@ -144,6 +149,7 @@ export function restoreWorkspaceData(data) {
   return {
     tasks,
     projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
+    activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',
