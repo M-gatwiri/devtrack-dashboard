@@ -194,6 +194,19 @@ export function memberWorkloadReport(tasks, today = dateOffset(0)) {
   return [...members.values()].sort((a, b) => b.assigned - a.assigned || a.name.localeCompare(b.name))
 }
 
+export function projectWorkloadReport(projects, tasks, today = dateOffset(0)) {
+  return projects.filter(project => !project.archivedAt).map(project => {
+    const scoped = tasks.filter(task => task.project === project.name && !task.archivedAt)
+    return {
+      project: project.name,
+      assigned: scoped.length,
+      completed: scoped.filter(task => task.done).length,
+      overdue: scoped.filter(task => !task.done && isCalendarDate(task.dueDate) && task.dueDate < today).length,
+      members: [...new Set(scoped.map(task => task.assignee?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    }
+  }).sort((a, b) => b.assigned - a.assigned || a.project.localeCompare(b.project))
+}
+
 export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
   const list = [...projects]
   const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
