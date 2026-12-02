@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -118,6 +118,15 @@ test('board ignores invalid statuses and unknown task ids', () => {
   const tasks = normalizeTasks([{ id: 12, title: 'Keep me' }], referenceDate)
   assert.equal(moveTaskStatus(tasks, 12, 'Blocked'), tasks)
   assert.equal(moveTaskStatus(tasks, 99, 'Done'), tasks)
+})
+
+test('project workflow stages stay unique and can drive task board transitions', () => {
+  const statuses = normalizeProjectStatuses(['Todo', 'In review', ' In review ', 'Done', 'Blocked', 'Later', 'Extra', 'More'])
+  assert.deepEqual(statuses, ['Todo', 'In review', 'Blocked', 'Later', 'Extra', 'Done'])
+  assert.deepEqual(normalizeProjectStatuses([]), ['Todo', 'In progress', 'Done'])
+  const tasks = [{ id: 1, status: 'Todo', done: false }]
+  assert.equal(moveTaskStatus(tasks, 1, 'In review', { statuses })[0].status, 'In review')
+  assert.equal(moveTaskStatus(tasks, 1, 'Unknown', { statuses })[0].status, 'Todo')
 })
 
 test('activity reports aggregate the selected weekly and monthly windows', () => {

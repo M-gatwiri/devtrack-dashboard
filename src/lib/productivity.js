@@ -25,6 +25,13 @@ export function normalizeTasks(tasks, base = new Date()) {
   })
 }
 
+export function normalizeProjectStatuses(value) {
+  if (value == null || (Array.isArray(value) && !value.length) || value === '') return ['Todo', 'In progress', 'Done']
+  const labels = Array.isArray(value) ? value : String(value || '').split('\n')
+  const middle = [...new Set(labels.map(label => String(label).trim().slice(0, 24)).filter(label => label && !['Todo', 'Done'].includes(label)))]
+  return ['Todo', ...middle.slice(0, 4), 'Done']
+}
+
 export function taskTimeReport(tasks) {
   const tracked = tasks.filter(task => task.estimatedMinutes > 0 || task.actualMinutes > 0)
   const estimatedMinutes = tracked.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0)
@@ -212,7 +219,8 @@ export function toggleTaskCompletion(tasks, taskId, { base = new Date(), idFacto
 }
 
 export function moveTaskStatus(tasks, taskId, status, options = {}) {
-  if (!['Todo', 'In progress', 'Done'].includes(status)) return tasks
+  const statuses = options.statuses || ['Todo', 'In progress', 'Done']
+  if (!statuses.includes(status)) return tasks
   const selected = tasks.find(task => task.id === taskId)
   if (!selected || selected.status === status) return tasks
   if (status === 'Done' && !selected.done) return toggleTaskCompletion(tasks, taskId, options)

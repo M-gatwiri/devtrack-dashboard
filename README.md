@@ -24,6 +24,7 @@ Create a production build with `npm run build` and preview it with `npm run prev
 - Navigable month, week, and day calendar views with deadline agendas and date-prefilled task creation.
 - Task effort estimates and manually logged actual minutes, with an estimate-versus-actual summary and CSV columns.
 - Project target dates and milestone timelines, including milestone starters in project templates.
+- Per-project Kanban workflows with configurable middle stages, keyboard movement, drag-and-drop, and touch-friendly status controls.
 - Multiple isolated local workspaces with independent tasks, projects, timer history, preferences, and dashboard settings. Add a workspace with the plus button in the sidebar and switch from the workspace selector.
 - Global command palette for navigation, task/project creation, and theme changes (`Ctrl+K` or `Cmd+K`).
 - Pomodoro timer with preset or custom focus lengths and saved session history.
