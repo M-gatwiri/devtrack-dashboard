@@ -79,10 +79,15 @@ export function taskTimeInputError(value, label) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 100000 ? '' : `${label} must be a whole number between 0 and 100,000.`
 }
 
-export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now()) {
+export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now(), details = {}) {
   const history = Array.isArray(workspace.activity) ? workspace.activity : []
   const uniqueId = id === Date.now() ? Math.max(Date.now(), ...history.map(item => Number(item.id) + 1).filter(Number.isFinite)) : id
-  const entry = { id: uniqueId, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date, timestamp: new Date().toISOString() }
+  const entry = {
+    id: uniqueId, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date, timestamp: new Date().toISOString(),
+    ...(details.entityType === 'task' || details.entityType === 'project' ? { entityType: details.entityType } : {}),
+    ...(typeof details.entityId === 'string' || Number.isFinite(details.entityId) ? { entityId: details.entityId } : {}),
+    ...(typeof details.project === 'string' ? { project: details.project.slice(0, 50) } : {}),
+  }
   return { ...workspace, activity: [...history, entry].slice(-100) }
 }
 
@@ -136,10 +141,13 @@ export function sortProjects(projects, sort = 'name', tasks = [], base = new Dat
 
 export function projectActivitySummary(project, tasks, activity = []) {
   const taskTitles = tasks.filter(task => task.project === project.name).map(task => task.title)
-  const entries = activity.filter(item => item && (item.title === project.name || taskTitles.some(title => item.title === title || item.title.startsWith(`${title} ·`) || item.title.startsWith(`${title} moved to `))))
-  const recent = entries.slice(-5).reverse()
-  const kinds = entries.reduce((counts, item) => ({ ...counts, [item.kind]: (counts[item.kind] || 0) + 1 }), {})
-  return { total: entries.length, recent, kinds }
+  const projectTaskIds = new Set(tasks.filter(task => task.project === project.name).map(task => String(task.id)))
+  const entries = activity.filter(item => item && !item.entityType && (item.title === project.name || taskTitles.some(title => item.title === title || item.title.startsWith(title + ' ') || item.title.startsWith(title + ' moved to '))))
+  const scoped = activity.filter(item => item && (item.project === project.name || item.entityType === 'project' && String(item.entityId) === project.name || item.entityType === 'task' && projectTaskIds.has(String(item.entityId))))
+  const allEntries = [...new Map([...entries, ...scoped].map(item => [item.id != null ? `id:${item.id}` : `${item.timestamp || item.date}:${item.kind}:${item.title}`, item])).values()]
+  const recent = allEntries.slice(-5).reverse()
+  const kinds = allEntries.reduce((counts, item) => ({ ...counts, [item.kind]: (counts[item.kind] || 0) + 1 }), {})
+  return { total: allEntries.length, recent, kinds }
 }
 
 const TASK_VIEW_STATUSES = ['All tasks', 'Today', 'Upcoming', 'Overdue', 'Completed', 'Recently completed']
@@ -356,6 +364,14 @@ export function projectsToCsv(projects, tasks) {
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
+function activityMetadata(item) {
+  return {
+    ...(item.entityType === 'task' || item.entityType === 'project' ? { entityType: item.entityType } : {}),
+    ...(typeof item.entityId === 'string' || Number.isFinite(item.entityId) ? { entityId: item.entityId } : {}),
+    ...(typeof item.project === 'string' ? { project: item.project.slice(0, 50) } : {}),
+  }
+}
+
 export function restoreWorkspaceData(data) {
   if (!data || !Array.isArray(data.tasks) || !Array.isArray(data.projects)) throw new Error('Backup must include tasks and projects')
   if (data.tasks.some(task => !task || typeof task.title !== 'string' || !task.title.trim())) throw new Error('Backup contains an invalid task')
@@ -366,7 +382,7 @@ export function restoreWorkspaceData(data) {
   return {
     tasks,
     projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', targetDate: isCalendarDate(project.targetDate) ? project.targetDate : '', milestones: normalizeMilestones(project.milestones), archivedAt: isCalendarDate(project.archivedAt) ? project.archivedAt : '' })),
-    activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && isCalendarDate(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, timestamp: typeof item.timestamp === 'string' && Number.isFinite(Date.parse(item.timestamp)) ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
+    activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && isCalendarDate(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, ...activityMetadata(item), timestamp: typeof item.timestamp === 'string' && Number.isFinite(Date.parse(item.timestamp)) ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && isCalendarDate(session.date)) : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',

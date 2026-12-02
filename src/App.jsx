@@ -146,7 +146,7 @@ function App() {
   const toggleTask = id => {
     const task = workspace.tasks.find(item => item.id === id)
     if (task && !task.done && !canCompleteTask(task, workspace.tasks)) { setNotice('Finish this task’s checklist and dependencies first'); return }
-    setWorkspace(value => recordWorkspaceActivity({ ...value, tasks: toggleTaskCompletion(value.tasks, id) }, task.done ? 'Task reopened' : 'Task completed', task.title))
+    setWorkspace(value => recordWorkspaceActivity({ ...value, tasks: toggleTaskCompletion(value.tasks, id) }, task.done ? 'Task reopened' : 'Task completed', task.title, undefined, undefined, { entityType: 'task', entityId: task.id, project: task.project }))
   }
   const moveTask = (id, status) => {
     const task = workspace.tasks.find(item => item.id === id)
@@ -161,7 +161,7 @@ function App() {
     if (!clean) { setNotice('Add a task name first'); return }
     const project = workspace.projects.find(item => item.name === fields.project)
     const task = { ...fields, title: clean, category: normalizeTaskCategory(fields.category), tags: normalizeTaskTags(fields.tags), subtasks: normalizeSubtasks(fields.subtasks), links: normalizeTaskLinks(fields.links), notes: String(fields.notes || '').slice(0, 5000), comments: Array.isArray(fields.comments) ? fields.comments.slice(-50) : [], dependencies: fields.dependencies || [], due: dueDateLabel(fields.dueDate), color: project?.color || 'violet' }
-    setWorkspace(value => recordWorkspaceActivity({ ...value, tasks: saveTaskRecord(value.tasks, task, editingTask?.id ?? null) }, editingTask ? 'Task updated' : 'Task created', clean))
+    setWorkspace(value => { const tasks = saveTaskRecord(value.tasks, task, editingTask?.id ?? null); const saved = tasks.find(item => String(item.id) === String(editingTask?.id ?? tasks[0]?.id)); return recordWorkspaceActivity({ ...value, tasks }, editingTask ? 'Task updated' : 'Task created', clean, undefined, undefined, { entityType: 'task', entityId: saved?.id, project: saved?.project }) })
     setShowAdd(false); setEditingTask(null); if (workspace.notifications.taskChanges) setNotice(editingTask ? 'Task updated' : 'Task added to your workspace')
   }
   const openTaskEditor = task => { setEditingTask(task); setShowAdd(true) }
@@ -193,7 +193,7 @@ function App() {
       const color = ['violet', 'mint', 'amber'][value.projects.length % 3]
       const projects = saveProjectRecord(value.projects, fields, projectDialog?.name || null, color)
       const tasks = projectDialog?.name ? value.tasks.map(task => { if (task.project !== projectDialog.name) return task; const status = fields.statuses.includes(task.status) ? task.status : 'Todo'; return { ...task, project: name, status, done: status === 'Done' } }) : value.tasks
-      return recordWorkspaceActivity({ ...value, projects, tasks }, projectDialog?.name ? 'Project updated' : 'Project created', name)
+      return recordWorkspaceActivity({ ...value, projects, tasks }, projectDialog?.name ? 'Project updated' : 'Project created', name, undefined, undefined, { entityType: 'project', entityId: name, project: name })
     })
     setProjectDialog(undefined); setNotice(projectDialog?.name ? 'Project updated' : 'Project created')
   }

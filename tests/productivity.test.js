@@ -262,6 +262,16 @@ test('rapid workspace activity entries keep unique event identifiers', () => {
   assert.notEqual(first.activity[0].id, second.activity[1].id)
 })
 
+test('workspace activity records preserve task and project identity metadata', () => {
+  const activity = recordWorkspaceActivity({}, 'Task updated', 'Same title', '2026-12-01', 10, { entityType: 'task', entityId: 7, project: 'Atlas' }).activity[0]
+  assert.equal(activity.entityType, 'task')
+  assert.equal(activity.entityId, 7)
+  assert.equal(activity.project, 'Atlas')
+  const restored = restoreWorkspaceData({ tasks: [], projects: [], activity: [activity] }).activity[0]
+  assert.equal(restored.project, 'Atlas')
+  assert.equal(restored.entityId, 7)
+})
+
 test('activity reports aggregate the selected weekly and monthly windows', () => {
   const tasks = [{ completedAt: '2026-12-01' }, { completedAt: '2026-11-02' }, { completedAt: '2026-10-31' }]
   const sessions = [{ date: '2026-12-01', minutes: 25 }, { date: '2026-11-02', minutes: 50 }]
@@ -501,6 +511,13 @@ test('project activity summary scopes matching task records and returns the late
   assert.equal(summary.total, 7)
   assert.equal(summary.recent.length, 5)
   assert.match(summary.recent[0].title, /edit 6$/)
+})
+
+test('project activity metadata separates tasks that share a title', () => {
+  const tasks = [{ id: 1, project: 'Atlas', title: 'Same title' }, { id: 2, project: 'Nova', title: 'Same title' }]
+  const activity = [{ id: 'a', entityType: 'task', entityId: 2, project: 'Nova', kind: 'Task updated', title: 'Same title', date: '2026-12-01' }]
+  assert.equal(projectActivitySummary({ name: 'Atlas' }, tasks, activity).total, 0)
+  assert.equal(projectActivitySummary({ name: 'Nova' }, tasks, activity).total, 1)
 })
 
 test('project task report compares estimated and actual effort and excludes archived work', () => {
