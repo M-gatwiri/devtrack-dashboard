@@ -80,4 +80,5 @@ button, input { font: inherit; } button { color: inherit; cursor: pointer; } a {
 @media (max-width: 420px) { .calendar-head { align-items: flex-start; flex-wrap: wrap; gap: 10px; } }
 @media (max-width: 420px) { .calendar-cell { padding: 4px; }.calendar-cell .calendar-day-select { width: 28px; height: 28px; } }
 @media (max-width: 760px) { .project-actions .icon-button { width: 36px; height: 36px; } }
+@media (max-width: 760px) { .sidebar { visibility: hidden; }.sidebar.sidebar-open { visibility: visible; } }
 .toast { z-index: 19; }
