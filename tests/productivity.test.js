@@ -214,6 +214,13 @@ test('task filters can narrow by assignee alongside project and priority', () =>
   assert.deepEqual(filterTasks(tasks, { assignee: 'Alex', project: 'Atlas', priority: 'High' }, referenceDate).map(task => task.id), [1])
 })
 
+test('task hierarchy filters distinguish parents, subtasks, and standalone work', () => {
+  const tasks = [{ id: 1 }, { id: 2, parentTaskId: 1 }, { id: 3 }]
+  assert.deepEqual(filterTasks(tasks, { hierarchy: 'Parent tasks' }, referenceDate).map(task => task.id), [1])
+  assert.deepEqual(filterTasks(tasks, { hierarchy: 'Subtasks' }, referenceDate).map(task => task.id), [2])
+  assert.deepEqual(filterTasks(tasks, { hierarchy: 'Standalone' }, referenceDate).map(task => task.id), [3])
+})
+
 test('task deadline presence filters can combine with other criteria', () => {
   const tasks = [{ id: 1, project: 'Atlas', dueDate: '2026-12-03' }, { id: 2, project: 'Atlas', dueDate: '' }, { id: 3, project: 'Nova', dueDate: '' }]
   assert.deepEqual(filterTasks(tasks, { deadline: 'No deadline', project: 'Atlas' }, referenceDate).map(task => task.id), [2])
@@ -267,7 +274,7 @@ test('saved task views validate names, normalize filters, and can be removed', (
   assert.equal(views[0].filters.category, 'Bug')
   assert.equal(views[0].filters.sort, 'dueDate')
   assert.throws(() => saveTaskView(views, ' OVERDUE BUGS ', {}), /already exists/)
-  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', deadline: 'invalid', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', assignee: 'All assignees', deadline: 'All deadlines', sort: 'manual', archived: true })
+  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', deadline: 'invalid', hierarchy: 'invalid', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', assignee: 'All assignees', deadline: 'All deadlines', hierarchy: 'All relationships', sort: 'manual', archived: true })
   assert.deepEqual(deleteTaskView(views, 'v1'), [])
 })
 

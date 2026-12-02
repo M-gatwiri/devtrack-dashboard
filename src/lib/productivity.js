@@ -248,6 +248,7 @@ export function normalizeSavedTaskViews(value) {
       project: typeof filters.project === 'string' ? filters.project.slice(0, 50) : 'All projects',
       assignee: typeof filters.assignee === 'string' ? filters.assignee.slice(0, 60) : 'All assignees',
       deadline: TASK_VIEW_DEADLINES.includes(filters.deadline) ? filters.deadline : 'All deadlines',
+      hierarchy: ['All relationships', 'Parent tasks', 'Subtasks', 'Standalone'].includes(filters.hierarchy) ? filters.hierarchy : 'All relationships',
       sort: TASK_VIEW_SORTS.includes(filters.sort) ? filters.sort : 'manual', archived: filters.archived === true,
     } }]
   })
@@ -771,7 +772,7 @@ export function focusTimeReport(sessions, days = 7, base = new Date()) {
   return { start: currentStart, end: currentEnd, total, previous, change: total - previous, activeDays: series.filter(day => day.minutes > 0).length, averagePerDay: Number((total / length).toFixed(1)), series }
 }
 
-export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', deadline = 'All deadlines', archived = false, sort = 'manual' } = {}, base = new Date()) {
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', deadline = 'All deadlines', hierarchy = 'All relationships', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
@@ -784,13 +785,19 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
     const matchesProject = project === 'All projects' || task.project === project
     const matchesAssignee = assignee === 'All assignees' || task.assignee === assignee
     const matchesDeadline = deadline === 'All deadlines' || (deadline === 'Has deadline' ? isCalendarDate(task.dueDate) : deadline === 'No deadline' && !isCalendarDate(task.dueDate))
+    const hasParent = Boolean(task.parentTaskId)
+    const hasChildren = tasks.some(item => !item.archivedAt && String(item.parentTaskId) === String(task.id))
+    const matchesHierarchy = hierarchy === 'All relationships'
+      || (hierarchy === 'Parent tasks' && hasChildren)
+      || (hierarchy === 'Subtasks' && hasParent)
+      || (hierarchy === 'Standalone' && !hasParent && !hasChildren)
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
       || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
       || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
       || (status === 'Completed' && task.done)
       || (status === 'Recently completed' && task.done && task.completedAt >= dateOffset(-6, base) && task.completedAt <= today)
-    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesDeadline && matchesStatus
+    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesDeadline && matchesHierarchy && matchesStatus
   })
 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))
