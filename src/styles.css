@@ -85,3 +85,4 @@ button, input { font: inherit; } button { color: inherit; cursor: pointer; } a {
 @media (max-width: 760px) { .sidebar { visibility: hidden; }.sidebar.sidebar-open { visibility: visible; } }
 @media (max-width: 760px) { .sidebar { overflow-y: auto; overscroll-behavior: contain; } }
 .toast { z-index: 19; }
+.task-due-overdue { color: #ba5558; font-weight: 700; }.task-due-overdue > span { background: #d56c6d; }.task-due-today { color: #b67b32; font-weight: 700; }.task-due-today > span { background: #e4a34c; }.task-due-upcoming { color: #7864d4; }.task-due-upcoming > span { background: #8873e7; }.task-due-none > span { display: none; }
