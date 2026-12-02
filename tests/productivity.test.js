@@ -444,6 +444,11 @@ test('workspace restore clears invalid project target dates', () => {
   assert.deepEqual(workspace.projects.map(project => project.targetDate), ['', '2028-02-29'])
 })
 
+test('workspace restore rejects focus sessions with impossible dates', () => {
+  const workspace = restoreWorkspaceData({ tasks: [], projects: [], focusSessions: [{ id: 1, date: '2026-12-01', minutes: 25 }, { id: 2, date: '2026-02-30', minutes: 45 }, { id: 3, date: 'yesterday', minutes: 30 }] })
+  assert.deepEqual(workspace.focusSessions.map(session => session.id), [1])
+})
+
 test('project save rejects blank names and stale edits without changing existing records', () => {
   const projects = [{ name: 'Atlas', color: 'violet' }]
   assert.throws(() => saveProjectRecord(projects, { name: '  ' }), /name is required/)
