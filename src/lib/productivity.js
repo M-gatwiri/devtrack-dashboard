@@ -125,6 +125,14 @@ export function sortProjects(projects, sort = 'name', tasks = [], base = new Dat
   return list.sort(nameOrder)
 }
 
+export function projectActivitySummary(project, tasks, activity = []) {
+  const taskTitles = tasks.filter(task => task.project === project.name).map(task => task.title)
+  const entries = activity.filter(item => item && (item.title === project.name || taskTitles.some(title => item.title === title || item.title.startsWith(`${title} ·`) || item.title.startsWith(`${title} moved to `))))
+  const recent = entries.slice(-5).reverse()
+  const kinds = entries.reduce((counts, item) => ({ ...counts, [item.kind]: (counts[item.kind] || 0) + 1 }), {})
+  return { total: entries.length, recent, kinds }
+}
+
 const TASK_VIEW_STATUSES = ['All tasks', 'Today', 'Upcoming', 'Overdue', 'Completed', 'Recently completed']
 const TASK_VIEW_PRIORITIES = ['All priorities', 'High', 'Medium', 'Low']
 const TASK_VIEW_SORTS = ['manual', 'priority', 'dueDate']

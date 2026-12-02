@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateFocusStreak, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTaskView, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, focusTimeReport, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeSavedTaskViews, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectActivitySummary, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, saveTaskView, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -469,6 +469,16 @@ test('project sorting supports alphabetical, progress, target date, and task vol
   assert.deepEqual(sortProjects(projects, 'progress', tasks).map(item => item.name), ['Beta', 'Zulu', 'Alpha'])
   assert.deepEqual(sortProjects(projects, 'targetDate').map(item => item.name), ['Alpha', 'Zulu', 'Beta'])
   assert.deepEqual(sortProjects(projects, 'tasks', tasks).map(item => item.name), ['Alpha', 'Beta', 'Zulu'])
+})
+
+test('project activity summary scopes matching task records and returns the latest five', () => {
+  const tasks = [{ project: 'Atlas', title: 'Ship launch' }, { project: 'Nova', title: 'Write docs' }]
+  const activity = Array.from({ length: 7 }, (_, index) => ({ kind: 'Task updated', title: `Ship launch · edit ${index}`, date: '2026-12-01' }))
+  activity.push({ kind: 'Task updated', title: 'Write docs', date: '2026-12-01' })
+  const summary = projectActivitySummary({ name: 'Atlas' }, tasks, activity)
+  assert.equal(summary.total, 7)
+  assert.equal(summary.recent.length, 5)
+  assert.match(summary.recent[0].title, /edit 6$/)
 })
 
 test('milestone normalization clears impossible calendar dates', () => {
