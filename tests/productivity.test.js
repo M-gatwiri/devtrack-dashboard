@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
-import { isCalendarDate, taskDeadlineInputError } from '../src/lib/productivity.js'
+import { isCalendarDate, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -26,6 +26,16 @@ test('task deadline validation accepts empty and real calendar dates only', () =
   assert.equal(taskDeadlineInputError('2026-12-02'), '')
   assert.equal(taskDeadlineInputError('12/02/2026'), 'Choose a valid calendar date or clear the deadline.')
   assert.equal(taskDeadlineInputError('2026-02-30'), 'Choose a valid calendar date or clear the deadline.')
+})
+
+test('task deadline states distinguish overdue, today, upcoming, and later dates', () => {
+  assert.equal(taskDeadlineState('2026-11-30', '2026-12-01'), 'overdue')
+  assert.equal(taskDeadlineState('2026-12-01', '2026-12-01'), 'today')
+  assert.equal(taskDeadlineState('2026-12-02', '2026-12-01'), 'upcoming')
+  assert.equal(taskDeadlineState('2026-12-04', '2026-12-01'), 'upcoming')
+  assert.equal(taskDeadlineState('2026-12-05', '2026-12-01'), 'scheduled')
+  assert.equal(taskDeadlineState('', '2026-12-01'), 'none')
+  assert.equal(taskDeadlineState('2026-02-30', '2026-12-01'), 'none')
 })
 
 test('legacy task deadlines migrate to date values without losing task fields', () => {

@@ -16,6 +16,14 @@ export function taskDeadlineInputError(value) {
   return value === '' || isCalendarDate(value) ? '' : 'Choose a valid calendar date or clear the deadline.'
 }
 
+export function taskDeadlineState(value, today = dateOffset(0)) {
+  if (!isCalendarDate(value) || !isCalendarDate(today)) return 'none'
+  if (value < today) return 'overdue'
+  if (value === today) return 'today'
+  const horizon = dateOffset(3, new Date(`${today}T12:00:00`))
+  return value <= horizon ? 'upcoming' : 'scheduled'
+}
+
 export function dueDateLabel(value, base = new Date()) {
   if (!isCalendarDate(value)) return 'No deadline'
   if (value === dateOffset(0, base)) return 'Today'
