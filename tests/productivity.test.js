@@ -564,6 +564,15 @@ test('CSV export escapes fields and includes task archive metadata', () => {
   assert.match(csv, /"Yes"$/)
 })
 
+test('task CSV export includes parent, dependency, and recurrence context', () => {
+  const csv = tasksToCsv([
+    { id: 1, title: 'Plan', recurrence: 'Never' },
+    { id: 2, title: 'Build', parentTaskId: 1, dependencies: [1], recurrence: 'Custom', recurrenceRule: { frequency: 'Weekly', interval: 2, weekdays: [1, 5] }, recurrenceIndex: 4 },
+  ])
+  assert.match(csv, /"Parent task","Dependencies","Recurrence","Repeat index"/)
+  assert.match(csv, /"Build"[^\r\n]*"Plan","Plan","Custom: every 2 weekly on Mon\/Fri","4"/)
+})
+
 test('task archive and restore preserve task data and archive filters isolate results', () => {
   const source = [{ id: 1, title: 'Open', done: false }, { id: 2, title: 'Old', done: true, completedAt: '2026-11-30' }]
   const archived = archiveTask(source, 1, '2026-12-01')

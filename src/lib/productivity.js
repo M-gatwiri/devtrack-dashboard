@@ -516,7 +516,14 @@ export function tasksToCsv(tasks) {
     const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
     return `"${safeText.replaceAll('"', '""')}"`
   }
-  const rows = [['Title', 'Project', 'Assignee', 'Status', 'Priority', 'Category', 'Tags', 'Estimated minutes', 'Actual minutes', 'Checklist', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => [task.title, task.project, task.assignee, task.status, task.priority, task.category, (task.tags || []).join(', '), task.estimatedMinutes, task.actualMinutes, (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No'])]
+  const byId = new Map(tasks.map(task => [String(task.id), task]))
+  const rows = [['Title', 'Project', 'Assignee', 'Status', 'Priority', 'Category', 'Tags', 'Estimated minutes', 'Actual minutes', 'Checklist', 'Parent task', 'Dependencies', 'Recurrence', 'Repeat index', 'Notes', 'Links', 'Comments', 'Due date', 'Completed date', 'Archived'], ...tasks.map(task => {
+    const rule = normalizeRecurrenceRule(task.recurrenceRule)
+    const recurrence = task.recurrence === 'Custom' ? `Custom: every ${rule.interval} ${rule.frequency.toLowerCase()}${rule.frequency === 'Weekly' && rule.weekdays.length ? ` on ${rule.weekdays.map(day => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join('/')}` : ''}` : (task.recurrence || 'Never')
+    const parent = byId.get(String(task.parentTaskId))
+    const dependencies = (task.dependencies || []).map(id => byId.get(String(id))?.title || String(id)).join('; ')
+    return [task.title, task.project, task.assignee, task.status, task.priority, task.category, (task.tags || []).join(', '), task.estimatedMinutes, task.actualMinutes, (task.subtasks || []).map(item => `${item.done ? '[x]' : '[ ]'} ${item.text}`).join('; '), parent?.title || '', dependencies, recurrence, task.recurrenceIndex || 1, task.notes, (task.links || []).join('; '), (task.comments || []).map(item => item.text).join('; '), task.dueDate, task.completedAt, task.archivedAt ? 'Yes' : 'No']
+  })]
   return rows.map(row => row.map(quote).join(',')).join('\r\n')
 }
 
