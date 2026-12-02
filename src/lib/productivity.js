@@ -118,6 +118,16 @@ export function normalizeProjectStatuses(value) {
   return ['Todo', ...middle.slice(0, 4), 'Done']
 }
 
+export function reconcileProjectTaskStatuses(tasks, currentProjectName, nextProjectName, statuses) {
+  const allowed = normalizeProjectStatuses(statuses)
+  const fallback = allowed[1] || allowed[0]
+  return tasks.map(task => {
+    if (task.project !== currentProjectName) return task
+    const status = allowed.includes(task.status) ? task.status : fallback
+    return { ...task, project: nextProjectName, status, done: status === 'Done' }
+  })
+}
+
 export function taskTimeReport(tasks) {
   const tracked = tasks.filter(task => task.estimatedMinutes > 0 || task.actualMinutes > 0)
   const estimatedMinutes = tracked.reduce((sum, task) => sum + (Number(task.estimatedMinutes) || 0), 0)
