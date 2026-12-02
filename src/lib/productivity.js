@@ -219,6 +219,17 @@ export function projectWorkloadReport(projects, tasks, today = dateOffset(0)) {
   }).sort((a, b) => b.assigned - a.assigned || a.project.localeCompare(b.project))
 }
 
+export function projectWorkflowReport(projects, tasks) {
+  return projects.filter(project => !project.archivedAt).map(project => {
+    const scoped = tasks.filter(task => task.project === project.name && !task.archivedAt)
+    const stages = normalizeProjectStatuses(project.statuses).map(status => {
+      const count = scoped.filter(task => task.status === status).length
+      return { status, count, percent: scoped.length ? Math.round(count / scoped.length * 100) : 0 }
+    })
+    return { project: project.name, total: scoped.length, completed: scoped.filter(task => task.done).length, stages }
+  })
+}
+
 export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
   const list = [...projects]
   const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
