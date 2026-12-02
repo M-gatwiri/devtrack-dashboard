@@ -11,6 +11,16 @@ npm run dev
 
 Create a production build with `npm run build` and preview it with `npm run preview`.
 
+## Screenshots
+
+Desktop overview:
+
+![DevTrack Dashboard desktop overview](screenshots/dashboard-overview.png)
+
+Mobile overview:
+
+![DevTrack Dashboard mobile overview](screenshots/dashboard-mobile.png)
+
 ## Workspace features
 
 - Overview dashboard with productivity statistics, streaks, daily goals, weekly and monthly activity charts, and month-over-month comparisons.
@@ -56,7 +66,7 @@ Use **My tasks → Export CSV** to download task details, including archive stat
 
 ## Verification
 
-The project uses Node's built-in test runner. The utility tests exercise filtering, recurrence, status transitions, dependency graphs, checklist completion, backup normalization, reporting, CSV escaping, and task/project archive and duplication behavior.
+The project uses Node's built-in test runner. The suite exercises task and project create/edit validation, calendar date navigation, filtering, recurrence, status transitions, dependency graphs, checklist completion, backup normalization, reporting, CSV escaping, and task/project archive and duplication behavior. These tests cover application logic and do not automate interactions in a real browser. See [TESTING.md](TESTING.md) for the current coverage and browser test setup guidance.
 
 ```sh
 npm test
