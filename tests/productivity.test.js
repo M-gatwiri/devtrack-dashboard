@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, duplicateProject, duplicateTask, dueDateLabel, filterTasks, monthlyComparison, moveTaskStatus, nextRecurringDate, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, recordWorkspaceActivity, restoreTask, restoreWorkspaceData, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -133,7 +133,9 @@ test('workspace activity is bounded, scoped in backups, and ignores malformed hi
   const entries = Array.from({ length: 105 }, (_, index) => ({ id: index, kind: 'Task updated', title: `Task ${index}`, date: '2026-12-01' }))
   const tracked = recordWorkspaceActivity({ activity: entries.slice(0, 99) }, 'Task created', '  New task  ', '2026-12-01', 100)
   assert.equal(tracked.activity.length, 100)
-  assert.deepEqual(tracked.activity.at(-1), { id: 100, kind: 'Task created', title: 'New task', date: '2026-12-01' })
+  assert.equal(tracked.activity.at(-1).id, 100)
+  assert.equal(tracked.activity.at(-1).title, 'New task')
+  assert.match(tracked.activity.at(-1).timestamp, /^\d{4}-\d\d-\d\dT/)
   const restored = restoreWorkspaceData({ tasks: [], projects: [], activity: [...entries, { kind: 'bad', title: 'bad', date: 'yesterday' }] })
   assert.equal(restored.activity.length, 100)
   assert.equal(restored.activity.at(-1).title, 'Task 104')
@@ -318,4 +320,43 @@ test('workspace restore removes dangling dependency ids and normalizes project a
 test('CSV export neutralizes spreadsheet formula cells', () => {
   const csv = tasksToCsv([{ title: '=HYPERLINK("https://bad.example")' }])
   assert.match(csv, /"'=HYPERLINK/)
+})
+
+test('workspace management renames, switches safely, and protects the last workspace', () => {
+  const one = createWorkspaceStore({ tasks: [], projects: [] }, 'Alpha', 'a')
+  const two = addWorkspace(one, 'Beta', { tasks: [{ id: 1 }], projects: [] }, 'b')
+  assert.equal(renameWorkspace(two, 'a', 'Renamed').workspaces[0].name, 'Renamed')
+  const deleted = deleteWorkspace(two, 'a')
+  assert.equal(deleted.activeWorkspaceId, 'b')
+  assert.throws(() => deleteWorkspace(deleted, 'b'), /at least one/)
+})
+
+test('milestones preserve details and report overdue progress', () => {
+  const items = normalizeMilestones([{ title: 'Launch', description: 'Ship v1', dueDate: '2026-11-30', done: false }, { title: 'Done', done: true }])
+  assert.equal(items[0].description, 'Ship v1')
+  assert.deepEqual(milestoneProgress(items, new Date(2026, 11, 2, 12)), { total: 2, completed: 1, percent: 50, overdue: 1 })
+})
+
+test('task timers recover interrupted sessions paused and log time once', () => {
+  const timer = startTaskTimer(null, 'task-a', 1000)
+  const recovered = recoverTaskTimer(timer, 121000)
+  assert.equal(recovered.status, 'paused')
+  assert.equal(recovered.elapsedSeconds, 120)
+  assert.equal(startTaskTimer(recovered, 'task-a', 130000).status, 'running')
+  assert.throws(() => startTaskTimer(startTaskTimer(recovered, 'task-a', 130000), 'task-b', 131000), /current task timer/)
+  const stopped = stopTaskTimer(recovered, [{ id: 'task-a', actualMinutes: 4 }], 121000)
+  assert.equal(stopped.loggedMinutes, 2)
+  assert.equal(stopped.tasks[0].actualMinutes, 6)
+})
+
+test('backup merge remaps duplicate task ids and keeps imported project links distinct', () => {
+  const merged = mergeWorkspaceData({ tasks: [{ id: 1, title: 'Existing', project: 'App' }], projects: [{ name: 'App' }] }, { tasks: [{ id: 1, title: 'Imported', project: 'App' }], projects: [{ name: 'App' }] })
+  assert.equal(merged.data.tasks.length, 2)
+  assert.notEqual(merged.data.tasks[0].id, merged.data.tasks[1].id)
+  assert.equal(merged.data.tasks[1].project, 'App (imported 2)')
+  assert.deepEqual(merged.summary, { tasksAdded: 1, projectsAdded: 1, taskIdsRemapped: 1, duplicateProjectsRenamed: 1 })
+})
+
+test('dashboard widget ordering can be changed without losing widgets', () => {
+  assert.deepEqual(moveDashboardWidget(['stats', 'goals', 'activity', 'focus', 'projects'], 'projects', 'stats'), ['projects', 'stats', 'goals', 'activity', 'focus'])
 })

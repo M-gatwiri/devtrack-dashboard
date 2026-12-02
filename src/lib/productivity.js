@@ -41,8 +41,61 @@ export function taskTimeReport(tasks) {
 }
 
 export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now()) {
-  const entry = { id, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date }
+  const entry = { id, kind: String(kind).slice(0, 32), title: String(title).trim().slice(0, 160), date, timestamp: new Date().toISOString() }
   return { ...workspace, activity: [...(Array.isArray(workspace.activity) ? workspace.activity : []), entry].slice(-100) }
+}
+
+export function normalizeMilestones(value) {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, 8).flatMap((item, index) => {
+    const title = typeof item === 'string' ? item : item?.title
+    if (typeof title !== 'string' || !title.trim()) return []
+    const dueDate = typeof item?.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : ''
+    return [{ id: String(item?.id || `milestone-${index}`), title: title.trim().slice(0, 100), description: typeof item?.description === 'string' ? item.description.trim().slice(0, 500) : '', dueDate, done: item?.done === true }]
+  })
+}
+
+export function milestoneProgress(milestones, base = new Date()) {
+  const items = normalizeMilestones(milestones)
+  const completed = items.filter(item => item.done).length
+  return { total: items.length, completed, percent: items.length ? Math.round(completed / items.length * 100) : 0, overdue: items.filter(item => !item.done && item.dueDate && item.dueDate < dateOffset(0, base)).length }
+}
+
+export function startTaskTimer(timer, taskId, now = Date.now()) {
+  if (!taskId) throw new Error('Choose a task before starting a timer')
+  if (timer?.status === 'running' && String(timer.taskId) !== String(taskId)) throw new Error('Stop the current task timer before starting another')
+  return { taskId, elapsedSeconds: timer?.taskId === taskId ? timer.elapsedSeconds || 0 : 0, startedAt: now, status: 'running' }
+}
+
+export function pauseTaskTimer(timer, now = Date.now()) {
+  if (!timer || timer.status !== 'running') return timer
+  return { ...timer, elapsedSeconds: (timer.elapsedSeconds || 0) + Math.max(0, Math.floor((now - timer.startedAt) / 1000)), startedAt: null, status: 'paused' }
+}
+
+export function recoverTaskTimer(timer, now = Date.now()) {
+  if (!timer || !['running', 'paused'].includes(timer.status) || !timer.taskId) return null
+  const elapsedSeconds = (Number(timer.elapsedSeconds) || 0) + (timer.status === 'running' && Number.isFinite(timer.startedAt) ? Math.max(0, Math.floor((now - timer.startedAt) / 1000)) : 0)
+  return { taskId: timer.taskId, elapsedSeconds, startedAt: null, status: 'paused', interrupted: timer.status === 'running' }
+}
+
+export function stopTaskTimer(timer, tasks, now = Date.now()) {
+  const recovered = recoverTaskTimer(timer, now)
+  if (!recovered) return { timer: null, tasks, loggedMinutes: 0 }
+  const loggedMinutes = Math.floor(recovered.elapsedSeconds / 60)
+  return { timer: null, loggedMinutes, tasks: tasks.map(task => String(task.id) === String(recovered.taskId) ? { ...task, actualMinutes: (Number(task.actualMinutes) || 0) + loggedMinutes } : task) }
+}
+
+export function renameWorkspace(store, id, name) {
+  const clean = String(name || '').trim().slice(0, 50)
+  if (!clean) throw new Error('Workspace name is required')
+  return { ...store, workspaces: store.workspaces.map(item => item.id === id ? { ...item, name: clean } : item) }
+}
+
+export function deleteWorkspace(store, id) {
+  if (store.workspaces.length <= 1) throw new Error('Keep at least one workspace')
+  const workspaces = store.workspaces.filter(item => item.id !== id)
+  const activeWorkspaceId = store.activeWorkspaceId === id ? workspaces[0].id : store.activeWorkspaceId
+  return { ...store, activeWorkspaceId, workspaces }
 }
 
 export function normalizeSubtasks(value) {
@@ -148,8 +201,8 @@ export function restoreWorkspaceData(data) {
   for (const task of tasks) task.dependencies = task.dependencies.filter(id => taskIds.has(String(id)))
   return {
     tasks,
-    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
-    activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date })) : [],
+    projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', milestones: normalizeMilestones(project.milestones), archivedAt: typeof project.archivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(project.archivedAt) ? project.archivedAt : '' })),
+    activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, timestamp: typeof item.timestamp === 'string' ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && typeof session.date === 'string') : [],
     focusMinutes: clampGoal(data.focusMinutes, 25, 5, 120),
     theme: data.theme === 'dark' ? 'dark' : 'light',
@@ -163,6 +216,7 @@ export function restoreWorkspaceData(data) {
     },
     dashboard: {
       compact: data.dashboard?.compact === true,
+      order: normalizeDashboardOrder(data.dashboard?.order),
       widgets: {
         stats: data.dashboard?.widgets?.stats !== false,
         goals: data.dashboard?.widgets?.goals !== false,
@@ -171,7 +225,55 @@ export function restoreWorkspaceData(data) {
         projects: data.dashboard?.widgets?.projects !== false,
       },
     },
+    activeTaskTimer: recoverTaskTimer(data.activeTaskTimer),
   }
+}
+
+const DEFAULT_DASHBOARD_ORDER = ['stats', 'goals', 'activity', 'focus', 'projects']
+export function normalizeDashboardOrder(value) {
+  return [...new Set([...(Array.isArray(value) ? value : []), ...DEFAULT_DASHBOARD_ORDER])].filter(key => DEFAULT_DASHBOARD_ORDER.includes(key))
+}
+
+export function moveDashboardWidget(order, from, to) {
+  const next = normalizeDashboardOrder(order)
+  const source = next.indexOf(from)
+  const target = next.indexOf(to)
+  if (source < 0 || target < 0 || source === target) return next
+  next.splice(target, 0, next.splice(source, 1)[0])
+  return next
+}
+
+export function mergeWorkspaceData(current, incoming) {
+  const imported = restoreWorkspaceData(incoming)
+  const existing = restoreWorkspaceData({ ...current, tasks: current.tasks || [], projects: current.projects || [] })
+  const taskIds = new Set(existing.tasks.map(task => String(task.id)))
+  let remapped = 0
+  let nextId = Date.now()
+  const projects = [...existing.projects]
+  const projectNames = new Set(projects.map(project => project.name.toLowerCase()))
+  const projectMap = new Map()
+  for (const project of imported.projects) {
+    let name = project.name
+    if (projectNames.has(name.toLowerCase())) {
+      let suffix = 2
+      while (projectNames.has(`${name} (imported ${suffix})`.toLowerCase())) suffix += 1
+      const renamed = `${name} (imported ${suffix})`
+      projectMap.set(name, renamed)
+      name = renamed
+    }
+    projectNames.add(name.toLowerCase())
+    projects.push({ ...project, name })
+  }
+  const tasks = [...existing.tasks]
+  for (const task of imported.tasks) {
+    let id = task.id
+    while (taskIds.has(String(id))) { id = `import-${nextId++}`; remapped += 1 }
+    taskIds.add(String(id))
+    tasks.push({ ...task, id, project: projectMap.get(task.project) || task.project })
+  }
+  const activity = [...existing.activity, ...imported.activity].slice(-100)
+  const focusSessions = [...existing.focusSessions, ...imported.focusSessions].slice(-1000)
+  return { data: { ...existing, tasks, projects, activity, focusSessions }, summary: { tasksAdded: imported.tasks.length, projectsAdded: imported.projects.length, taskIdsRemapped: remapped, duplicateProjectsRenamed: projectMap.size } }
 }
 
 function clampGoal(value, fallback, min, max) {
