@@ -48,6 +48,11 @@ export function taskTimeReport(tasks) {
   return { trackedTasks: tracked.length, estimatedMinutes, actualMinutes, varianceMinutes: actualMinutes - estimatedMinutes, accuracyPercent }
 }
 
+export function taskTimeInputError(value, label) {
+  const minutes = value === '' ? 0 : Number(value)
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 100000 ? '' : `${label} must be a whole number between 0 and 100,000.`
+}
+
 export function recordWorkspaceActivity(workspace, kind, title, date = dateOffset(0), id = Date.now()) {
   const history = Array.isArray(workspace.activity) ? workspace.activity : []
   const uniqueId = id === Date.now() ? Math.max(Date.now(), ...history.map(item => Number(item.id) + 1).filter(Number.isFinite)) : id

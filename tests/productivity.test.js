@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -399,6 +399,15 @@ test('project save rejects blank names and stale edits without changing existing
   assert.throws(() => saveProjectRecord(projects, { name: '  ' }), /name is required/)
   assert.throws(() => saveProjectRecord(projects, { name: 'Atlas Web' }, 'Missing'), /no longer exists/)
   assert.deepEqual(projects, [{ name: 'Atlas', color: 'violet' }])
+})
+
+test('task time form validation accepts empty and bounded whole minutes only', () => {
+  assert.equal(taskTimeInputError('', 'Estimate'), '')
+  assert.equal(taskTimeInputError('0', 'Estimate'), '')
+  assert.equal(taskTimeInputError('100000', 'Estimate'), '')
+  for (const value of ['-1', '1.5', '100001', 'not-a-number']) {
+    assert.match(taskTimeInputError(value, 'Estimate'), /whole number between 0 and 100,000/)
+  }
 })
 
 test('calendar navigation shifts by day, week, and month and handles month boundaries', () => {

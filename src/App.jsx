@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, moveDashboardWidget, moveTaskStatus, monthlyComparison, normalizeDashboardOrder, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, recoverTaskTimer, renameWorkspace, restoreTask, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from './lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, moveDashboardWidget, moveTaskStatus, monthlyComparison, normalizeDashboardOrder, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, recoverTaskTimer, renameWorkspace, restoreTask, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from './lib/productivity.js'
 import {
   Activity, Archive, ArrowDown, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, Copy,
   CheckCircle2, ChevronDown, Circle, Clock3, Code2, Command, Flame, FolderKanban,
@@ -559,6 +559,8 @@ function AddTaskDialog({ task, initialDueDate, projects, tasks, onClose, onSave 
   const save = event => {
     event.preventDefault()
     if (!title.trim()) { setError('Enter a task name.'); return }
+    const timeError = taskTimeInputError(estimatedMinutes, 'Estimated time') || taskTimeInputError(actualMinutes, 'Actual time')
+    if (timeError) { setError(timeError); return }
     const rawLinks = links.split('\n').map(value => value.trim()).filter(Boolean)
     if (normalizeTaskLinks(rawLinks).length !== rawLinks.length) { setError('Each task link must be a valid http or https URL.'); return }
     const selectedDependencies = dependencies.filter(id => String(id) !== String(task?.id))
