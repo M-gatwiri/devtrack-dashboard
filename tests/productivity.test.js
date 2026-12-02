@@ -473,6 +473,11 @@ test('workspace restore omits activity with impossible calendar dates', () => {
   assert.deepEqual(workspace.activity.map(item => item.title), ['Valid'])
 })
 
+test('workspace restore replaces invalid activity timestamps with a date fallback', () => {
+  const workspace = restoreWorkspaceData({ tasks: [], projects: [], activity: [{ id: 1, kind: 'Task created', title: 'Saved', date: '2026-12-01', timestamp: 'not a timestamp' }] })
+  assert.equal(workspace.activity[0].timestamp, '2026-12-01T12:00:00.000Z')
+})
+
 test('task and project restore clear impossible archive dates', () => {
   const tasks = normalizeTasks([{ id: 1, title: 'Task', archivedAt: '2026-02-30' }])
   const workspace = restoreWorkspaceData({ tasks: [], projects: [{ name: 'Project', archivedAt: '2026-02-30' }] })
