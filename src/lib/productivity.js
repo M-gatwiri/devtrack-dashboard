@@ -582,11 +582,23 @@ export function mergeWorkspaceData(current, incoming) {
     projects.push({ ...project, name })
   }
   const tasks = [...existing.tasks]
+  const importedTaskIds = new Set(imported.tasks.map(task => String(task.id)))
+  const importedTaskIdMap = new Map()
+  const pendingImportedTasks = []
   for (const task of imported.tasks) {
     let id = task.id
     while (taskIds.has(String(id))) { id = `import-${nextId++}`; remapped += 1 }
     taskIds.add(String(id))
-    tasks.push({ ...task, id, project: projectMap.get(task.project) || task.project })
+    if (!importedTaskIdMap.has(String(task.id))) importedTaskIdMap.set(String(task.id), id)
+    pendingImportedTasks.push({ ...task, id, project: projectMap.get(task.project) || task.project })
+  }
+  for (const task of pendingImportedTasks) {
+    const parentId = importedTaskIdMap.get(String(task.parentTaskId))
+    tasks.push({
+      ...task,
+      parentTaskId: task.parentTaskId && importedTaskIds.has(String(task.parentTaskId)) ? (parentId ?? '') : task.parentTaskId,
+      dependencies: (task.dependencies || []).map(id => importedTaskIds.has(String(id)) ? importedTaskIdMap.get(String(id)) : id).filter(id => id !== undefined),
+    })
   }
   const activityKey = item => `${item.id ?? ''}:${item.timestamp || item.date}:${item.kind}:${item.title}`
   const activityIds = new Set(existing.activity.map(activityKey))

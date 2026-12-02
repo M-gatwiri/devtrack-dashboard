@@ -684,6 +684,19 @@ test('backup merge remaps duplicate task ids and keeps imported project links di
   assert.deepEqual(merged.summary, { tasksAdded: 1, projectsAdded: 1, taskIdsRemapped: 1, duplicateProjectsRenamed: 1, activityAdded: 0, activitySkipped: 0, focusSessionsAdded: 0, focusSessionsSkipped: 0, notificationHistoryAdded: 0 })
 })
 
+test('backup merge rewires imported parents and dependencies after ID remapping', () => {
+  const merged = mergeWorkspaceData(
+    { tasks: [{ id: 'root', title: 'Existing root' }], projects: [] },
+    { tasks: [{ id: 'root', title: 'Imported root' }, { id: 'child', title: 'Imported child', parentTaskId: 'root', dependencies: ['root'] }], projects: [] },
+  )
+  const [existing, importedParent, importedChild] = merged.data.tasks
+  assert.equal(existing.title, 'Existing root')
+  assert.notEqual(importedParent.id, existing.id)
+  assert.equal(String(importedChild.parentTaskId), String(importedParent.id))
+  assert.deepEqual(importedChild.dependencies, [importedParent.id])
+  assert.equal(merged.summary.taskIdsRemapped, 1)
+})
+
 test('backup merge skips focus sessions already present by id or date and duration', () => {
   const current = { tasks: [], projects: [], focusSessions: [{ id: 1, date: '2026-12-01', minutes: 25 }, { date: '2026-11-30', minutes: 30 }] }
   const incoming = { tasks: [], projects: [], focusSessions: [{ id: 1, date: '2026-12-01', minutes: 25 }, { id: 2, date: '2026-12-01', minutes: 25 }, { date: '2026-11-30', minutes: 30 }] }
