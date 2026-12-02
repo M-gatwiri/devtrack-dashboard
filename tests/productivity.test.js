@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
 
@@ -365,4 +365,31 @@ test('backup merge remaps duplicate task ids and keeps imported project links di
 
 test('dashboard widget ordering can be changed without losing widgets', () => {
   assert.deepEqual(moveDashboardWidget(['stats', 'goals', 'activity', 'focus', 'projects'], 'projects', 'stats'), ['projects', 'stats', 'goals', 'activity', 'focus'])
+})
+
+test('task creation, editing, validation, and deletion preserve identity and dependencies', () => {
+  const created = saveTaskRecord([], { title: '  Ship release  ', dueDate: '2026-12-03' }, null, () => 'task-1')
+  assert.equal(created[0].title, 'Ship release')
+  assert.equal(created[0].dueDate, '2026-12-03')
+  const edited = saveTaskRecord(created, { ...created[0], title: 'Ship v2' }, 'task-1', () => 'unused')
+  assert.equal(edited[0].id, 'task-1')
+  assert.equal(edited[0].title, 'Ship v2')
+  assert.throws(() => saveTaskRecord(edited, { title: '  ' }), /title is required/)
+  assert.deepEqual(deleteTasks(edited, ['task-1']), [])
+})
+
+test('project creation and editing reject duplicate names and preserve project data', () => {
+  const created = saveProjectRecord([], { name: 'Atlas', tag: 'Development', milestones: [{ title: 'Beta' }] }, null, 'mint')
+  const edited = saveProjectRecord(created, { name: 'Atlas Web', tag: 'Docs', milestones: [{ title: 'Ship', done: true }] }, 'Atlas')
+  assert.equal(edited[0].color, 'mint')
+  assert.equal(edited[0].initials, 'AT')
+  assert.equal(edited[0].milestones[0].done, true)
+  assert.throws(() => saveProjectRecord([...edited, { name: 'Atlas' }], { name: 'atlas' }), /already exists/)
+})
+
+test('calendar navigation shifts by day, week, and month and handles month boundaries', () => {
+  assert.equal(shiftCalendarDate('2026-12-31', 'Day', 1), '2027-01-01')
+  assert.equal(shiftCalendarDate('2026-12-31', 'Week', 1), '2027-01-07')
+  assert.equal(shiftCalendarDate('2026-12-31', 'Month', 1), '2027-01-01')
+  assert.throws(() => shiftCalendarDate('invalid', 'Day', 1), /valid calendar date/)
 })

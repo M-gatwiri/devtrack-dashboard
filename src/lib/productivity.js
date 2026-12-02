@@ -10,6 +10,14 @@ export function dueDateLabel(value, base = new Date()) {
   return new Date(`${value}T12:00:00`).toLocaleDateString('en', { month: 'short', day: '2-digit' })
 }
 
+export function shiftCalendarDate(value, view, amount) {
+  const date = new Date(`${value}T12:00:00`)
+  if (!Number.isFinite(date.getTime())) throw new Error('A valid calendar date is required')
+  if (view === 'Month') { date.setDate(1); date.setMonth(date.getMonth() + amount) }
+  else date.setDate(date.getDate() + amount * (view === 'Week' ? 7 : 1))
+  return dateOffset(0, date)
+}
+
 export function normalizeTasks(tasks, base = new Date()) {
   return tasks.map(task => {
     const dueDate = task.dueDate || (task.due === 'Today' ? dateOffset(0, base) : task.due === 'Tomorrow' ? dateOffset(1, base) : task.due === 'No deadline' ? '' : dateOffset(4, base))
@@ -155,6 +163,19 @@ export function deleteTasks(tasks, taskIds) {
   return tasks.filter(task => !removed.has(String(task.id))).map(task => ({ ...task, dependencies: (task.dependencies || []).filter(id => !removed.has(String(id))) }))
 }
 
+export function saveTaskRecord(tasks, task, editingId = null, idFactory = Date.now) {
+  const title = typeof task?.title === 'string' ? task.title.trim() : ''
+  if (!title) throw new Error('Task title is required')
+  if (editingId !== null && editingId !== undefined) {
+    const index = tasks.findIndex(item => String(item.id) === String(editingId))
+    if (index < 0) throw new Error('Task no longer exists')
+    return tasks.map((item, row) => row === index ? { ...item, ...task, title, id: item.id } : item)
+  }
+  const id = idFactory()
+  if (tasks.some(item => String(item.id) === String(id))) throw new Error('Task identifier already exists')
+  return [{ ...task, id, title, done: false, status: task.status || 'Todo' }, ...tasks]
+}
+
 export function duplicateTask(tasks, taskId, idFactory = Date.now) {
   const task = tasks.find(item => item.id === taskId)
   if (!task) return tasks
@@ -166,6 +187,25 @@ export function duplicateProject(projects, projectName, name) {
   const cleanName = String(name || '').trim()
   if (!source || !cleanName || projects.some(project => project.name.toLowerCase() === cleanName.toLowerCase())) return projects
   return [...projects, { ...source, name: cleanName, initials: cleanName.slice(0, 2).toUpperCase(), progress: 0, tasks: '0 / 0', archivedAt: '' }]
+}
+
+export function saveProjectRecord(projects, fields, editingName = null, color = 'violet') {
+  const name = typeof fields?.name === 'string' ? fields.name.trim().slice(0, 50) : ''
+  if (!name) throw new Error('Project name is required')
+  if (projects.some(item => item.name.toLowerCase() === name.toLowerCase() && item.name !== editingName)) throw new Error('A project with that name already exists')
+  const existing = editingName ? projects.find(item => item.name === editingName) : null
+  if (editingName && !existing) throw new Error('Project no longer exists')
+  const project = {
+    ...existing,
+    name,
+    tag: String(fields.tag || '').trim().slice(0, 32) || 'PROJECT',
+    initials: name.slice(0, 2).toUpperCase(),
+    targetDate: typeof fields.targetDate === 'string' ? fields.targetDate : '',
+    milestones: normalizeMilestones(fields.milestones),
+    statuses: normalizeProjectStatuses(fields.statuses),
+    ...(existing ? {} : { color, progress: 0, tasks: '0 / 0', archivedAt: '' }),
+  }
+  return existing ? projects.map(item => item.name === editingName ? project : item) : [...projects, project]
 }
 
 export function monthlyComparison(tasks, focusSessions, base = new Date()) {
