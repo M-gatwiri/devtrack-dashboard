@@ -542,6 +542,7 @@ export function restoreWorkspaceData(data) {
   for (const task of tasks) task.dependencies = task.dependencies.filter(id => taskIds.has(String(id)))
   return {
     tasks,
+    members: normalizeWorkspaceMembers(data.members, tasks),
     projects: data.projects.map(project => ({ ...project, name: project.name.trim().slice(0, 50), tag: typeof project.tag === 'string' ? project.tag.trim().slice(0, 32) : 'PROJECT', targetDate: isCalendarDate(project.targetDate) ? project.targetDate : '', milestones: normalizeMilestones(project.milestones), archivedAt: isCalendarDate(project.archivedAt) ? project.archivedAt : '' })),
     activity: Array.isArray(data.activity) ? data.activity.filter(item => item && typeof item.title === 'string' && typeof item.kind === 'string' && isCalendarDate(item.date)).slice(-100).map(item => ({ id: item.id ?? Date.now(), kind: item.kind.slice(0, 32), title: item.title.slice(0, 160), date: item.date, ...activityMetadata(item), timestamp: typeof item.timestamp === 'string' && Number.isFinite(Date.parse(item.timestamp)) ? item.timestamp : `${item.date}T12:00:00.000Z` })) : [],
     focusSessions: Array.isArray(data.focusSessions) ? data.focusSessions.filter(session => session && Number.isFinite(session.minutes) && session.minutes > 0 && isCalendarDate(session.date)) : [],
@@ -662,6 +663,35 @@ export function normalizeTaskTags(value) {
 
 export function normalizeTaskCategory(value) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, 32) : 'General'
+}
+
+export function normalizeWorkspaceMembers(value, tasks = []) {
+  const names = [...(Array.isArray(value) ? value : []), ...tasks.map(task => task?.assignee)]
+  const unique = new Map()
+  for (const name of names) {
+    if (typeof name !== 'string') continue
+    const clean = name.trim().slice(0, 60)
+    if (clean && !unique.has(clean.toLowerCase()) && unique.size < 50) unique.set(clean.toLowerCase(), clean)
+  }
+  return [...unique.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+}
+
+export function addWorkspaceMember(members, name) {
+  const clean = String(name || '').trim().slice(0, 60)
+  const current = normalizeWorkspaceMembers(members)
+  if (!clean) throw new Error('Member name is required')
+  if (current.some(member => member.toLowerCase() === clean.toLowerCase())) throw new Error('This workspace member already exists')
+  if (current.length >= 50) throw new Error('A workspace can have up to 50 members')
+  return normalizeWorkspaceMembers([...current, clean])
+}
+
+export function removeWorkspaceMember(workspace, name) {
+  const key = String(name || '').toLowerCase()
+  return {
+    ...workspace,
+    members: normalizeWorkspaceMembers(workspace.members).filter(member => member.toLowerCase() !== key),
+    tasks: workspace.tasks.map(task => task.assignee?.toLowerCase() === key ? { ...task, assignee: '' } : task),
+  }
 }
 
 export function normalizeTaskTemplates(value) {
