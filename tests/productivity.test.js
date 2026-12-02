@@ -378,6 +378,13 @@ test('task creation, editing, validation, and deletion preserve identity and dep
   assert.deepEqual(deleteTasks(edited, ['task-1']), [])
 })
 
+test('task save rejects stale edits and colliding generated identifiers without mutating the source', () => {
+  const tasks = [{ id: 1, title: 'Existing task' }]
+  assert.throws(() => saveTaskRecord(tasks, { title: 'New task' }, null, () => 1), /identifier already exists/)
+  assert.throws(() => saveTaskRecord(tasks, { title: 'Renamed task' }, 99), /no longer exists/)
+  assert.deepEqual(tasks, [{ id: 1, title: 'Existing task' }])
+})
+
 test('project creation and editing reject duplicate names and preserve project data', () => {
   const created = saveProjectRecord([], { name: 'Atlas', tag: 'Development', milestones: [{ title: 'Beta' }] }, null, 'mint')
   const edited = saveProjectRecord(created, { name: 'Atlas Web', tag: 'Docs', milestones: [{ title: 'Ship', done: true }] }, 'Atlas')
