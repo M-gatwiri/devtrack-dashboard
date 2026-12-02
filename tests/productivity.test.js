@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
+import { activityReport, addWorkspace, archiveTask, calculateStreak, canCompleteTask, createWorkspaceStore, dailyGoalProgress, dateOffset, deleteTasks, deleteWorkspace, duplicateProject, duplicateTask, dueDateLabel, filterTasks, mergeWorkspaceData, milestoneProgress, monthlyComparison, moveDashboardWidget, moveTaskStatus, nextRecurringDate, normalizeMilestones, normalizeProjectStatuses, normalizeTaskLinks, normalizeSubtasks, normalizeTaskTags, normalizeTasks, normalizeWorkspaceStore, pauseTaskTimer, projectHealth, recordWorkspaceActivity, renameWorkspace, restoreTask, recoverTaskTimer, restoreWorkspaceData, saveProjectRecord, saveTaskRecord, shiftCalendarDate, sortProjects, startTaskTimer, stopTaskTimer, switchWorkspace, taskTimeInputError, taskTimeReport, tasksToCsv, toggleTaskCompletion, updateWorkspaceData, weeklyCompletionReport, wouldCreateDependencyCycle } from '../src/lib/productivity.js'
 import { isCalendarDate, projectTargetDateInputError, taskDeadlineInputError, taskDeadlineState } from '../src/lib/productivity.js'
 
 const referenceDate = new Date(2026, 11, 1, 12)
@@ -420,6 +420,15 @@ test('project health reflects overdue work, near targets, and completed projects
   assert.deepEqual(projectHealth(project, tasks, referenceDate), { health: 'At risk', progress: 50, completed: 1, total: 2, overdueTasks: 1, overdueMilestones: 1, targetOverdue: false })
   assert.equal(projectHealth({ name: 'Next', targetDate: '2026-12-05' }, [{ project: 'Next', done: false }], referenceDate).health, 'Watch')
   assert.equal(projectHealth({ name: 'Done' }, [{ project: 'Done', done: true }], referenceDate).health, 'Complete')
+})
+
+test('project sorting supports alphabetical, progress, target date, and task volume', () => {
+  const projects = [{ name: 'Zulu', progress: 25, targetDate: '2026-12-10' }, { name: 'Alpha', progress: 80, targetDate: '2026-12-03' }, { name: 'Beta', progress: 40 }]
+  const tasks = [{ project: 'Zulu', done: true }, { project: 'Alpha', done: false }, { project: 'Alpha', done: false }, { project: 'Beta', done: true }]
+  assert.deepEqual(sortProjects(projects).map(item => item.name), ['Alpha', 'Beta', 'Zulu'])
+  assert.deepEqual(sortProjects(projects, 'progress', tasks).map(item => item.name), ['Beta', 'Zulu', 'Alpha'])
+  assert.deepEqual(sortProjects(projects, 'targetDate').map(item => item.name), ['Alpha', 'Zulu', 'Beta'])
+  assert.deepEqual(sortProjects(projects, 'tasks', tasks).map(item => item.name), ['Alpha', 'Beta', 'Zulu'])
 })
 
 test('milestone normalization clears impossible calendar dates', () => {

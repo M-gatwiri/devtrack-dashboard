@@ -116,6 +116,15 @@ export function projectHealth(project, tasks = [], base = new Date()) {
   return { health, progress, completed, total: scoped.length, overdueTasks, overdueMilestones: milestones.overdue, targetOverdue }
 }
 
+export function sortProjects(projects, sort = 'name', tasks = [], base = new Date()) {
+  const list = [...projects]
+  const nameOrder = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  if (sort === 'progress') return list.sort((a, b) => projectHealth(b, tasks, base).progress - projectHealth(a, tasks, base).progress || nameOrder(a, b))
+  if (sort === 'targetDate') return list.sort((a, b) => (a.targetDate || '9999-12-31').localeCompare(b.targetDate || '9999-12-31') || nameOrder(a, b))
+  if (sort === 'tasks') return list.sort((a, b) => projectHealth(b, tasks, base).total - projectHealth(a, tasks, base).total || nameOrder(a, b))
+  return list.sort(nameOrder)
+}
+
 export function startTaskTimer(timer, taskId, now = Date.now()) {
   if (!taskId) throw new Error('Choose a task before starting a timer')
   if (timer?.status === 'running' && String(timer.taskId) !== String(taskId)) throw new Error('Stop the current task timer before starting another')
