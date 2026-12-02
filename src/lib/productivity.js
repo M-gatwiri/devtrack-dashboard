@@ -159,6 +159,7 @@ export function projectActivitySummary(project, tasks, activity = []) {
 const TASK_VIEW_STATUSES = ['All tasks', 'Today', 'Upcoming', 'Overdue', 'Completed', 'Recently completed']
 const TASK_VIEW_PRIORITIES = ['All priorities', 'High', 'Medium', 'Low']
 const TASK_VIEW_SORTS = ['manual', 'priority', 'dueDate']
+const TASK_VIEW_DEADLINES = ['All deadlines', 'Has deadline', 'No deadline']
 export function normalizeSavedTaskViews(value) {
   if (!Array.isArray(value)) return []
   return value.slice(-20).flatMap((item, index) => {
@@ -172,6 +173,7 @@ export function normalizeSavedTaskViews(value) {
       tag: typeof filters.tag === 'string' ? filters.tag.slice(0, 24) : 'All tags',
       project: typeof filters.project === 'string' ? filters.project.slice(0, 50) : 'All projects',
       assignee: typeof filters.assignee === 'string' ? filters.assignee.slice(0, 60) : 'All assignees',
+      deadline: TASK_VIEW_DEADLINES.includes(filters.deadline) ? filters.deadline : 'All deadlines',
       sort: TASK_VIEW_SORTS.includes(filters.sort) ? filters.sort : 'manual', archived: filters.archived === true,
     } }]
   })
@@ -615,7 +617,7 @@ export function focusTimeReport(sessions, days = 7, base = new Date()) {
   return { start: currentStart, end: currentEnd, total, previous, change: total - previous, activeDays: series.filter(day => day.minutes > 0).length, averagePerDay: Number((total / length).toFixed(1)), series }
 }
 
-export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', archived = false, sort = 'manual' } = {}, base = new Date()) {
+export function filterTasks(tasks, { query = '', status = 'All tasks', priority = 'All priorities', category = 'All categories', tag = 'All tags', project = 'All projects', assignee = 'All assignees', deadline = 'All deadlines', archived = false, sort = 'manual' } = {}, base = new Date()) {
   const search = query.trim().toLowerCase()
   const today = dateOffset(0, base)
   const priorityRank = { High: 0, Medium: 1, Low: 2 }
@@ -627,13 +629,14 @@ export function filterTasks(tasks, { query = '', status = 'All tasks', priority 
     const matchesTag = tag === 'All tags' || (task.tags || []).includes(tag)
     const matchesProject = project === 'All projects' || task.project === project
     const matchesAssignee = assignee === 'All assignees' || task.assignee === assignee
+    const matchesDeadline = deadline === 'All deadlines' || (deadline === 'Has deadline' ? isCalendarDate(task.dueDate) : deadline === 'No deadline' && !isCalendarDate(task.dueDate))
     const matchesStatus = status === 'All tasks'
       || (status === 'Today' && task.dueDate === today && !task.done)
       || (status === 'Upcoming' && Boolean(task.dueDate) && task.dueDate > today && !task.done)
       || (status === 'Overdue' && Boolean(task.dueDate) && task.dueDate < today && !task.done)
       || (status === 'Completed' && task.done)
       || (status === 'Recently completed' && task.done && task.completedAt >= dateOffset(-6, base) && task.completedAt <= today)
-    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesStatus
+    return matchesSearch && matchesPriority && matchesCategory && matchesTag && matchesProject && matchesAssignee && matchesDeadline && matchesStatus
   })
 
   if (sort === 'priority') return filtered.sort((a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3))

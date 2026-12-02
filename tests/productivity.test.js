@@ -134,6 +134,12 @@ test('task filters can narrow by assignee alongside project and priority', () =>
   assert.deepEqual(filterTasks(tasks, { assignee: 'Alex', project: 'Atlas', priority: 'High' }, referenceDate).map(task => task.id), [1])
 })
 
+test('task deadline presence filters can combine with other criteria', () => {
+  const tasks = [{ id: 1, project: 'Atlas', dueDate: '2026-12-03' }, { id: 2, project: 'Atlas', dueDate: '' }, { id: 3, project: 'Nova', dueDate: '' }]
+  assert.deepEqual(filterTasks(tasks, { deadline: 'No deadline', project: 'Atlas' }, referenceDate).map(task => task.id), [2])
+  assert.deepEqual(filterTasks(tasks, { deadline: 'Has deadline' }, referenceDate).map(task => task.id), [1])
+})
+
 test('global task search finds comment, checklist, due date, and link content', () => {
   const task = { title: 'Release flow', dueDate: '2026-12-01', comments: [{ text: 'Waiting on security review' }], subtasks: [{ text: 'Verify keyboard support' }], links: ['https://example.com/runbook'] }
   assert.equal(taskMatchesSearch(task, 'security review'), true)
@@ -181,7 +187,7 @@ test('saved task views validate names, normalize filters, and can be removed', (
   assert.equal(views[0].filters.category, 'Bug')
   assert.equal(views[0].filters.sort, 'dueDate')
   assert.throws(() => saveTaskView(views, ' OVERDUE BUGS ', {}), /already exists/)
-  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', assignee: 'All assignees', sort: 'manual', archived: true })
+  assert.deepEqual(normalizeSavedTaskViews([{ name: 'Safe', filters: { status: 'Injected', sort: 'random', deadline: 'invalid', archived: true } }])[0].filters, { status: 'All tasks', priority: 'All priorities', category: 'All categories', tag: 'All tags', project: 'All projects', assignee: 'All assignees', deadline: 'All deadlines', sort: 'manual', archived: true })
   assert.deepEqual(deleteTaskView(views, 'v1'), [])
 })
 
